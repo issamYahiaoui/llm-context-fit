@@ -40,6 +40,11 @@ then ticked. New ideas go at the bottom.
 - [ ] **Token-limit-aware counting.** `bpe-openai` can stop counting once a limit is passed;
   using it in the "does this fit" checks avoids counting text that is already over.
   *Check:* `make bench` o200k p50 drops; vectors unchanged.
+- [ ] **Smaller binaries.** The CLI and the Node addon are about 48 MiB, mostly `bpe-openai`'s
+  prebuilt tables. A `chars`-only build feature, or loading only the requested encoding,
+  would cut that for users who do not need exact counts.
+  *Check:* a documented cargo feature or loader; the "Build size" row in the README drops;
+  the tokenizer parity test still passes.
 - [ ] **WebAssembly build for the browser and Workers.** The core has no I/O, so it can run in
   a browser playground on the live site.
   *Check:* a `wasm32-unknown-unknown` build in CI, a page on the site that fits a pasted

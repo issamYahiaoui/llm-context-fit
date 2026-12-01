@@ -74,11 +74,15 @@ def count_tests() -> dict[str, int]:
         ["uv", "run", "--no-sync", "pytest", "--collect-only", "-q"],
         cwd=ROOT / "bindings/python",
     )
-    node = run(["pnpm", "exec", "vitest", "list", "--json"], cwd=ROOT / "bindings/node")
+    report = ROOT / "target" / "vitest-report.json"
+    run(
+        ["pnpm", "exec", "vitest", "run", "--reporter=json", f"--outputFile={report}"],
+        cwd=ROOT / "bindings/node",
+    )
     return {
         "Rust": sum(1 for line in rust.splitlines() if line.endswith(": test")),
         "Python": sum(1 for line in py.splitlines() if "::" in line),
-        "TypeScript": len(json.loads(node)),
+        "TypeScript": int(json.loads(report.read_text())["numTotalTests"]),
     }
 
 
@@ -178,7 +182,7 @@ def render(stats: dict[str, Any], bench: dict[str, Any]) -> str:
         (
             "Tests",
             f"{sum(tests.values())} ({' · '.join(f'{k} {v}' for k, v in tests.items())})",
-            "`cargo test -- --list`, `pytest --collect-only`, `vitest list`; a property test counts once",
+            "`cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once",
         ),
         (
             "Line coverage",
@@ -198,7 +202,7 @@ def render(stats: dict[str, Any], bench: dict[str, Any]) -> str:
         (
             "Build size",
             f"CLI {mib(size['CLI binary'])} · Node addon {mib(size['Node addon'])}",
-            "release, stripped, linux x86_64; both embed the o200k and cl100k tables",
+            "release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3)",
         ),
         (
             "Fit 1k messages, Rust core",

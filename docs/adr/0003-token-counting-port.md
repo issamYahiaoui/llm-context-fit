@@ -23,5 +23,8 @@ the o200k count of every message is most of the cost of `fit`.
 
 ## Consequences
 
+- `bpe-openai` embeds prebuilt tables, so the CLI binary and the Node addon are each about
+  48 MiB. That is the price of the faster counts; a lighter build is in the backlog.
+
 - Counts for non-OpenAI models are approximate; the README says so and suggests a margin.
 - A custom counter supplied from Python or Node is a backlog item.

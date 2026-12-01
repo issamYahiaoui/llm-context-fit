@@ -15,7 +15,6 @@
   body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 880px; margin: 0 auto; padding: 40px 16px 80px; }
   h1 { font-size: 2rem; margin: 0 0 4px; display: flex; gap: 12px; align-items: center; }
-  h1 img { width: 36px; height: 36px; }
   h2 { font-size: 1.2rem; margin: 40px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
   p.pitch { color: var(--muted); margin: 0 0 24px; font-size: 1.1rem; }
   img.demo, video { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); display: block; }
@@ -31,7 +30,7 @@
 </head>
 <body>
 <main>
-  <h1><img src="logo.svg" alt="">✂️ Tailor</h1>
+  <h1>✂️ Tailor</h1>
   <p class="pitch">Fit a conversation into a token budget without breaking it: tool results are cut by whole records, stay valid JSON, and say how much was removed.</p>
 
   <img class="demo" src="demo.gif" alt="Terminal: tailor fits a 20,573-token agent session into 12,000 tokens; the cut tool result is still valid JSON and ends with '[truncated: 86 of 120 items omitted]'.">
