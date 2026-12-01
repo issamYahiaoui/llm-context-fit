@@ -36,21 +36,12 @@ manifest-path = "Cargo.toml"
 features = ["pyo3/extension-module"]
 
 [tool.ruff]
-line-length = 100
-target-version = "py312"
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ANN", "PT"]
-# JSON passes through as Any at the boundary; Pydantic validates the typed parts.
-ignore = ["ANN401"]
-
-[tool.ruff.lint.isort]
-known-first-party = ["llm_context_fit", "conftest", "reference"]
+extend = "../../ruff.toml"
 
 [tool.pyright]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
-include = ["python", "tests", "../../bench", "../../tests/vectors"]
+include = ["python", "tests", "../../bench", "../../tests/vectors", "../../scripts", "../../examples"]
 extraPaths = ["tests", "../../bench"]
 
 [tool.pytest.ini_options]

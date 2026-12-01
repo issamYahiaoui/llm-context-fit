@@ -1,0 +1,9 @@
+# `docker compose up` fits the recorded example session and prints the report.
+# Run your own: docker compose run --rm tailor /data/your-session.json --budget 8000
+services:
+  tailor:
+    build: .
+    image: llm-context-fit
+    volumes:
+      - ./examples:/data:ro
+    command: ["/data/agent-session.json", "--budget", "12000"]

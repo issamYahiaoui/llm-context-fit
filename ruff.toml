@@ -1,0 +1,15 @@
+# Shared Ruff settings; bindings/python/pyproject.toml extends this file.
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ANN", "PT"]
+# JSON passes through as Any at the boundary; Pydantic validates the typed parts.
+ignore = ["ANN401"]
+
+[lint.per-file-ignores]
+# Report scripts hold long table rows and the × sign on purpose.
+"scripts/*" = ["E501", "RUF001"]
+
+[lint.isort]
+known-first-party = ["llm_context_fit", "conftest", "reference"]
