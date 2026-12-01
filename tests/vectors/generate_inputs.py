@@ -1,0 +1,152 @@
+"""Writes the input half of each shared test vector.
+
+Run `python tests/vectors/generate_inputs.py`, then `make vectors` to fill in the expected
+output from the Rust core. Review the diff before committing: the expected output is the
+contract every binding is tested against.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).parent
+
+
+def call(call_id: str, name: str = "search") -> dict[str, Any]:
+    return {
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [
+            {"id": call_id, "type": "function", "function": {"name": name, "arguments": "{}"}}
+        ],
+    }
+
+
+def tool(call_id: str, content: Any) -> dict[str, Any]:
+    text = content if isinstance(content, str) else json.dumps(content, separators=(",", ":"))
+    return {"role": "tool", "tool_call_id": call_id, "content": text}
+
+
+ROWS = [{"id": i, "title": f"Result {i}", "url": f"https://example.com/{i}"} for i in range(40)]
+ISSUE = {
+    "number": 42,
+    "title": "Cut JSON breaks the parser",
+    "state": "open",
+    "labels": ["bug", "parser", "p1"],
+    "body": "When the tool result is cut in the middle the JSON no longer parses. "
+    "This happened twice in review. The fix is to cut whole records.",
+    "comments": [{"author": f"user{i}", "text": f"Comment number {i}."} for i in range(25)],
+    "reactions": {"+1": 12, "-1": 0, "heart": 3},
+}
+LOG = " ".join(f"Step {i} finished in {i * 7} ms." for i in range(80))
+BASE = [
+    {"role": "system", "content": "You are a careful research assistant."},
+    {"role": "user", "content": "Find results about structural truncation."},
+    call("c1"),
+    tool("c1", ROWS),
+    {"role": "assistant", "content": "I found forty results. The first three look relevant."},
+    {"role": "user", "content": "Open the issue about cut JSON."},
+    call("c2", "get_issue"),
+    tool("c2", ISSUE),
+    {"role": "assistant", "content": "Issue 42 says cut JSON breaks the parser."},
+    {"role": "user", "content": "What should we do?"},
+]
+
+VECTORS: list[dict[str, Any]] = [
+    {"name": "fits_unchanged", "budget": 100000, "input": BASE},
+    {"name": "json_array_cut_by_items", "budget": 900, "input": BASE},
+    {"name": "json_object_cut_by_fields", "budget": 300, "input": BASE},
+    {
+        "name": "drop_oldest_only",
+        "budget": 120,
+        "policy": {"strategies": ["drop_oldest"]},
+        "input": BASE,
+    },
+    {
+        "name": "tool_group_dropped_together",
+        "budget": 600,
+        "policy": {"strategies": ["drop_oldest"]},
+        "input": BASE,
+    },
+    {
+        "name": "cap_applies_under_budget",
+        "budget": 100000,
+        "policy": {"tool_result_max_tokens": 80},
+        "input": BASE,
+    },
+    {
+        "name": "text_cut_at_sentences",
+        "budget": 120,
+        "input": [
+            {"role": "user", "content": "Show the build log."},
+            call("c1", "logs"),
+            tool("c1", LOG),
+        ],
+    },
+    {
+        "name": "pretty_json_compacted",
+        "budget": 140,
+        "input": [
+            {"role": "user", "content": "Fetch it."},
+            call("c1", "fetch"),
+            tool("c1", json.dumps({"a": list(range(30)), "b": {"c": "d"}}, indent=4)),
+        ],
+    },
+    {
+        "name": "nested_element_partially_kept",
+        "budget": 90,
+        "input": [
+            {"role": "user", "content": "Get the report."},
+            call("c1", "report"),
+            tool("c1", [{"title": "Quarterly", "rows": list(range(300))}]),
+        ],
+    },
+    {
+        "name": "summarize_oldest",
+        "budget": 200,
+        "summary": "Earlier: the user searched for structural truncation and opened issue 42.",
+        "policy": {"strategies": ["summarize", "drop_oldest"], "summary_max_tokens": 40},
+        "input": BASE,
+    },
+    {
+        "name": "explicit_pins",
+        "budget": 150,
+        "policy": {"pin": [4], "strategies": ["drop_oldest"]},
+        "input": [*BASE[:1], {**BASE[1], "pinned": True}, *BASE[2:]],
+    },
+    {
+        "name": "budget_unreachable",
+        "budget": 10,
+        "input": BASE,
+    },
+    {"name": "o200k_json_array", "budget": 700, "counter": "o200k", "input": BASE},
+    {
+        "name": "unicode_text",
+        "budget": 100,
+        "input": [
+            {"role": "user", "content": "要約して"},
+            call("c1", "read"),
+            tool("c1", "これは長い文書です。" * 40 + " Ende des Textes. Fin du texte!"),
+        ],
+    },
+]
+
+
+def main() -> None:
+    for vector in VECTORS:
+        path = HERE / f"{vector['name']}.json"
+        existing = json.loads(path.read_text()) if path.exists() else {}
+        out = {
+            "name": vector["name"],
+            "budget": vector["budget"],
+            "counter": vector.get("counter", "chars"),
+            "policy": vector.get("policy", {}),
+            "summary": vector.get("summary"),
+            "input": vector["input"],
+            "expected": existing.get("expected"),
+        }
+        path.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
+
+
+if __name__ == "__main__":
+    main()
