@@ -65,7 +65,9 @@ def account() -> dict[str, Any]:
     return {
         "id": "acct_42",
         "plan": "team",
-        "usage": {f"2026-11-{d:02d}": {"requests": d * 113, "tokens": d * 52_000} for d in range(1, 31)},
+        "usage": {
+            f"2026-11-{d:02d}": {"requests": d * 113, "tokens": d * 52_000} for d in range(1, 31)
+        },
         "members": [{"id": f"u{i}", "role": "dev" if i % 4 else "admin"} for i in range(40)],
         "limits": {"context_window": 128_000, "max_output": 16_000},
     }
@@ -73,30 +75,54 @@ def account() -> dict[str, Any]:
 
 def main() -> None:
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": "You are a coding agent. Use tools. Be precise and brief."},
-        {"role": "user", "content": "Why do our agent requests fail with context length errors?"},
+        {
+            "role": "system",
+            "content": "You are a coding agent. Use tools. Be precise and brief.",
+        },
+        {
+            "role": "user",
+            "content": "Why do our agent requests fail with context length errors?",
+        },
         call("call_1", "search_issues", {"query": "context overflow", "limit": 120}),
         tool("call_1", issues()),
-        {"role": "assistant", "content": "120 issues match. Most mention truncated tool output."},
+        {
+            "role": "assistant",
+            "content": "120 issues match. Most mention truncated tool output.",
+        },
         {"role": "user", "content": "Show me the truncation code."},
         call("call_2", "read_file", {"path": "agent/truncate.py"}),
         tool("call_2", source_file()),
-        {"role": "assistant", "content": "truncate() cuts at a character limit, so JSON breaks."},
+        {
+            "role": "assistant",
+            "content": "truncate() cuts at a character limit, so JSON breaks.",
+        },
         {"role": "user", "content": "Check the last CI run and our account limits."},
         {
             "role": "assistant",
             "content": None,
             "tool_calls": [
-                {"id": "call_3", "type": "function",
-                 "function": {"name": "ci_log", "arguments": "{\"run\": 8812}"}},
-                {"id": "call_4", "type": "function",
-                 "function": {"name": "get_account", "arguments": "{}"}},
+                {
+                    "id": "call_3",
+                    "type": "function",
+                    "function": {"name": "ci_log", "arguments": '{"run": 8812}'},
+                },
+                {
+                    "id": "call_4",
+                    "type": "function",
+                    "function": {"name": "get_account", "arguments": "{}"},
+                },
             ],
-        },  # fmt: skip
+        },
         tool("call_3", build_log()),
         tool("call_4", account()),
-        {"role": "assistant", "content": "CI fails on test_truncate_json. The window is 128k."},
-        {"role": "user", "content": "Summarise the cause and the fix in three sentences."},
+        {
+            "role": "assistant",
+            "content": "CI fails on test_truncate_json. The window is 128k.",
+        },
+        {
+            "role": "user",
+            "content": "Summarise the cause and the fix in three sentences.",
+        },
     ]
     OUT.write_text(json.dumps({"model": "gpt-4.1", "messages": messages}, indent=2) + "\n")
 
