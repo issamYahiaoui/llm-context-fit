@@ -135,7 +135,7 @@ VECTORS: list[dict[str, Any]] = [
 def main() -> None:
     for vector in VECTORS:
         path = HERE / f"{vector['name']}.json"
-        existing = json.loads(path.read_text()) if path.exists() else {}
+        existing: dict[str, Any] = json.loads(path.read_text()) if path.exists() else {}
         out = {
             "name": vector["name"],
             "budget": vector["budget"],

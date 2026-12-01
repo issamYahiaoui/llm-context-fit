@@ -37,12 +37,14 @@ def fit(
     if budget < 0:
         raise ValueError("budget must not be negative")
     policy_json = (policy or Policy()).model_dump_json()
-    callback = None
+    callback: Callable[[str, int], str] | None = None
     if summarize is not None:
         user_fn = summarize
 
-        def callback(messages_json: str, max_tokens: int) -> str:
+        def call_user(messages_json: str, max_tokens: int) -> str:
             return user_fn(json.loads(messages_json), max_tokens)
+
+        callback = call_user
 
     out_messages, report = _native.fit_json(
         json.dumps(list(messages)), budget, policy_json, counter, callback

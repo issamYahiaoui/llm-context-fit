@@ -6,7 +6,7 @@ Python bindings for ✂️ Tailor: fit a conversation into a token budget withou
 from llm_context_fit import fit, Policy
 
 result = fit(messages, budget=4000, policy=Policy(tool_result_max_tokens=800))
-result.messages        # fitted OpenAI-style messages
+result.messages  # fitted OpenAI-style messages
 result.report.changes  # every change and why
 ```
 

@@ -41,11 +41,18 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ANN", "PT"]
+# JSON passes through as Any at the boundary; Pydantic validates the typed parts.
+ignore = ["ANN401"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["llm_context_fit", "conftest", "reference"]
 
 [tool.pyright]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
-include = ["python", "tests", "../../bench"]
+include = ["python", "tests", "../../bench", "../../tests/vectors"]
+extraPaths = ["tests", "../../bench"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests", "../../bench"]
