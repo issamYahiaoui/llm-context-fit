@@ -209,13 +209,24 @@ class Fitter:
         return None
 
 
+def truncate_scalar(text: str, value: Any, target: int, count: Count) -> tuple[str, int, str, int, int]:
+    fitted = Fitter(count).fit(value, target) if isinstance(value, str) else None
+    content = text if fitted is None else dumps(fitted[0])
+    kept = len(content)
+    if isinstance(value, str):
+        parsed = json.loads(content)
+        kept = len(parsed) if isinstance(parsed, str) else kept
+    total = len(value) if isinstance(value, str) else len(text)
+    return content, count(content), "text", kept, total
+
+
 def truncate_json(text: str, target: int, count: Count) -> tuple[str, int, str, int, int] | None:
     try:
         value: Any = json.loads(text)
     except ValueError:
         return None
     if not isinstance(value, list | dict):
-        return None
+        return truncate_scalar(text, value, target, count)
     compact = dumps(value)
     if count(compact) <= target:
         return compact, count(compact), "json_compacted", len(compact), len(text)

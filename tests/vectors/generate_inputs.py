@@ -119,6 +119,15 @@ VECTORS: list[dict[str, Any]] = [
         "budget": 10,
         "input": BASE,
     },
+    {
+        "name": "json_string_literal_stays_valid",
+        "budget": 80,
+        "input": [
+            {"role": "user", "content": "Read the note."},
+            call("c1", "read"),
+            tool("c1", json.dumps("The note is long. " * 30)),
+        ],
+    },
     {"name": "o200k_json_array", "budget": 700, "counter": "o200k", "input": BASE},
     {
         "name": "unicode_text",

@@ -146,11 +146,14 @@ mod tests {
 
     #[test]
     fn unknown_fields_round_trip_and_pinned_is_not_written() {
-        let input = json!({"role": "user", "content": "hi", "pinned": true, "cache_control": {"type": "ephemeral"}});
+        let input = json!({"role": "user", "content": "hi", "pinned": true, "cache_control": {"type": "ephemeral"}, "n": 12345678901234567890u64, "f": 0.5});
         let msg: Message = serde_json::from_value(input).unwrap();
         assert!(msg.pinned);
         let out = serde_json::to_value(&msg).unwrap();
-        assert_eq!(out, json!({"role": "user", "content": "hi", "cache_control": {"type": "ephemeral"}}));
+        assert_eq!(out, json!({"role": "user", "content": "hi", "cache_control": {"type": "ephemeral"}, "n": 12345678901234567890u64, "f": 0.5}));
+        let text = r#"{"role":"user","content":"hi","seed":123456789012345678901234567890}"#;
+        let msg: Message = serde_json::from_str(text).unwrap();
+        assert_eq!(serde_json::to_string(&msg).unwrap(), text);
     }
 
     #[test]

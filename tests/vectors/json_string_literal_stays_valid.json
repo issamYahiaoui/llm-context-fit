@@ -1,0 +1,81 @@
+{
+  "name": "json_string_literal_stays_valid",
+  "budget": 80,
+  "counter": "chars",
+  "policy": {},
+  "summary": null,
+  "input": [
+    {
+      "role": "user",
+      "content": "Read the note."
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c1",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "c1",
+      "content": "\"The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. \""
+    }
+  ],
+  "expected": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Read the note."
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "c1",
+            "type": "function",
+            "function": {
+              "name": "read",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": "\"The note is long. The note is long. The note is long. The note is long. The note is long. The note is long. [truncated: 433 of 540 chars omitted]\"",
+        "tool_call_id": "c1"
+      }
+    ],
+    "report": {
+      "budget": 80,
+      "counter": "chars",
+      "tokens_before": 177,
+      "tokens_after": 78,
+      "messages_before": 3,
+      "messages_after": 3,
+      "changes": [
+        {
+          "action": "truncated",
+          "index": 2,
+          "role": "tool",
+          "kind": "text",
+          "kept": 145,
+          "total": 540,
+          "unit": "chars",
+          "tokens_before": 141,
+          "tokens_after": 42,
+          "reason": "over budget by 97 tokens; oldest tool results are cut first"
+        }
+      ]
+    }
+  }
+}

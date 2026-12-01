@@ -13,15 +13,16 @@ const MIN_PARTIAL_TOKENS: usize = 8;
 /// Retries when a partially kept element overshoots by a few tokens.
 const MAX_SHRINK_STEPS: usize = 8;
 
-/// Cuts `text` to at most `target` tokens if it is a JSON array or object.
-/// Returns `None` for anything else, including JSON scalars.
+/// Cuts `text` to at most `target` tokens if it is JSON, keeping it valid JSON.
+/// Returns `None` when `text` is not JSON.
 ///
-/// Returns `Some` with `tokens > target` only when not even an empty container with
-/// its note fits; callers then drop the message instead.
+/// Arrays and objects are cut structurally; a JSON string is cut inside its quotes;
+/// numbers, booleans and null are kept whole. Returns `Some` with `tokens > target` when
+/// nothing valid fits; callers then drop the message instead.
 pub fn truncate_json(text: &str, target: usize, counter: &dyn TokenCounter) -> Option<Truncation> {
     let value: Value = serde_json::from_str(text).ok()?;
     if !(value.is_array() || value.is_object()) {
-        return None;
+        return Some(truncate_scalar(text, &value, target, counter));
     }
     let compact = value.to_string();
     let compact_tokens = counter.count(&compact);
@@ -43,6 +44,20 @@ pub fn truncate_json(text: &str, target: usize, counter: &dyn TokenCounter) -> O
     let fitted = fitter.fit(&value, target).unwrap_or_else(|| fitter.minimal(&value));
     let content = fitted.value.to_string();
     Some(Truncation { tokens: counter.count(&content), content, kind, kept: fitted.kept, total })
+}
+
+fn truncate_scalar(text: &str, value: &Value, target: usize, counter: &dyn TokenCounter) -> Truncation {
+    let total = value.as_str().unwrap_or(text).chars().count();
+    let fitted = match value {
+        Value::String(s) => Fitter { counter }.fit_string(s, target).map(|f| f.value),
+        _ => None,
+    };
+    let content = fitted.map_or_else(|| text.to_owned(), |v| v.to_string());
+    let kept = match serde_json::from_str::<Value>(&content) {
+        Ok(Value::String(s)) if value.is_string() => s.chars().count(),
+        _ => content.chars().count(),
+    };
+    Truncation { tokens: counter.count(&content), content, kind: TruncationKind::Text, kept, total }
 }
 
 /// The note placed in a cut array.
@@ -216,10 +231,32 @@ mod tests {
     }
 
     #[test]
-    fn non_json_and_scalars_are_not_handled() {
+    fn non_json_is_not_handled() {
         assert!(truncate_json("hello", 5, &CharEstimate).is_none());
-        assert!(truncate_json("\"a string\"", 1, &CharEstimate).is_none());
         assert!(truncate_json("{\"a\": 1", 1, &CharEstimate).is_none());
+    }
+
+    #[test]
+    fn json_strings_are_cut_inside_their_quotes() {
+        let text = Value::String("A sentence. ".repeat(50)).to_string();
+        let t = truncate_json(&text, 20, &CharEstimate).unwrap();
+        let out: Value = serde_json::from_str(&t.content).expect("still a JSON string");
+        assert!(out.as_str().unwrap().ends_with("chars omitted]"));
+        assert!(t.tokens <= 20);
+    }
+
+    #[test]
+    fn large_numbers_keep_their_exact_digits() {
+        let text = r#"[123456789012345678901234567890, 0.1000000000000000055511151231257827, 1e400]"#;
+        let t = truncate_json(text, 100, &CharEstimate).unwrap();
+        assert_eq!(t.content, "[123456789012345678901234567890,0.1000000000000000055511151231257827,1e+400]");
+    }
+
+    #[test]
+    fn numbers_are_kept_whole() {
+        let t = truncate_json("123456789012345678901234567890", 2, &CharEstimate).unwrap();
+        assert_eq!(t.content, "123456789012345678901234567890");
+        assert!(t.tokens > 2);
     }
 
     #[test]

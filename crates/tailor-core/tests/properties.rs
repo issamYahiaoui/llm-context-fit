@@ -28,6 +28,7 @@ fn json_value() -> impl proptest::strategy::Strategy<Value = Value> {
 
 fn tool_content() -> impl proptest::strategy::Strategy<Value = String> {
     prop_oneof![
+        "([A-Z][a-z ]{0,40}[.!?] ){0,30}".prop_map(|s| Value::String(s).to_string()),
         json_value().prop_map(|v| v.to_string()),
         json_value().prop_map(|v| serde_json::to_string_pretty(&v).unwrap()),
         "([A-Z][a-z ]{0,40}[.!?] ){0,30}",
