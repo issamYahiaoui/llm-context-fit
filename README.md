@@ -43,11 +43,28 @@ const { messages, report } = fit(conversation, 8000, { tool_result_max_tokens: 1
 ## Headline number
 
 <!-- HEADLINE:START -->
+Fitting a 1,000-message agent conversation to a quarter of its size takes the Rust core **24.6 ms** at p50 with exact o200k counts (5.8 ms with the character estimate). Called from Python it is **3.4× faster** than the same algorithm in pure Python, which produces identical output on every test vector. 30 runs after warm-up on Intel(R) Xeon(R) Processor @ 2.10GHz, commit `b144446`, 2026-12-01. Reproduce with `make bench`.
 <!-- HEADLINE:END -->
 
 ## By the numbers
 
 <!-- STATS:START -->
+| Metric | Value | How it was measured |
+|---|---|---|
+| Source lines | Rust 1,536 · Python 173 · TypeScript 174 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Test lines | Rust 475 · Python 241 · TypeScript 191 | `tokei` over the test directories |
+| Tests | 112 (Rust 49 · Python 40 · TypeScript 23) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Line coverage | 94.3% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
+| Test suite wall time | 7.6 s | all three suites, release build, commit `b144446`, 2026-12-01 |
+| Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
+| Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
+| Fit 1k messages, Rust core | p50 5.8 ms · p95 6.4 ms (chars) · p50 24.6 ms · p95 36.7 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.10GHz, commit `b144446`, 2026-12-01 |
+| Fit 1k messages, from Python | p50 11.4 ms · p95 17.5 ms (chars) | includes JSON in and out of the binding |
+| Pure-Python equivalent | p50 39.3 ms · p95 63.2 ms (chars) | `bench/reference.py`, same algorithm, same output on every test vector |
+| Speed-up over pure Python | 3.4× at p50 | binding vs `bench/reference.py`, both called from Python |
+| Summariser overhead | p50 7.7 ms beyond a fake with a fixed 5 ms delay | fit time with the fake minus its delay |
+
+Raw data: [`bench/results/stats.json`](bench/results/stats.json), [`bench/results/bench.json`](bench/results/bench.json).
 <!-- STATS:END -->
 
 ## How it works
