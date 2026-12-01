@@ -1,0 +1,30 @@
+{
+  "loc_source": {
+    "Rust": 1536,
+    "Python": 173,
+    "TypeScript": 174
+  },
+  "loc_tests": {
+    "Rust": 475,
+    "Python": 241,
+    "TypeScript": 191
+  },
+  "tests": {
+    "Rust": 49,
+    "Python": 40,
+    "TypeScript": 23
+  },
+  "dependencies": {
+    "Rust core": 4,
+    "Python package": 1,
+    "Node package": 1
+  },
+  "coverage_rust_lines_pct": 94.3,
+  "test_wall_time_s": 7.6,
+  "sizes_bytes": {
+    "CLI binary": 50119648,
+    "Node addon": 49794744
+  },
+  "commit": "b144446",
+  "date": "2026-12-01"
+}

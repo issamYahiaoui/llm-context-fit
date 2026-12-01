@@ -1,0 +1,96 @@
+import json
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from llm_context_fit import (
+    BudgetUnreachableError,
+    Dropped,
+    InvalidInputError,
+    InvalidPolicyError,
+    Policy,
+    Strategy,
+    Summarized,
+    SummarizerError,
+    Truncated,
+    UnknownCounterError,
+    count_tokens,
+    fit,
+)
+
+Conversation = list[dict[str, Any]]
+
+
+def test_fits_unchanged(conversation: Conversation) -> None:
+    result = fit(conversation, 100_000, counter="chars")
+    assert result.messages == conversation
+    assert result.report.changes == ()
+
+
+def test_cuts_json_tool_result_by_whole_items(conversation: Conversation) -> None:
+    before = fit(conversation, 100_000, counter="chars").report.tokens_before
+    result = fit(conversation, before - 400, counter="chars")
+    rows = json.loads(result.messages[3]["content"])
+    assert rows[-1].endswith("of 60 items omitted]")
+    (change,) = result.report.changes
+    assert isinstance(change, Truncated)
+    assert (change.kind, change.total, change.unit) == ("json_array", 60, "items")
+
+
+def test_drop_oldest_keeps_pins(conversation: Conversation) -> None:
+    policy = Policy(strategies=(Strategy.DROP_OLDEST,))
+    result = fit(conversation, 30, policy, counter="chars")
+    assert [m["role"] for m in result.messages] == ["system", "user"]
+    assert all(isinstance(c, Dropped) for c in result.report.changes)
+
+
+def test_summarize_callback_receives_messages(conversation: Conversation) -> None:
+    seen: list[int] = []
+
+    def summarize(messages: list[dict[str, Any]], max_tokens: int) -> str:
+        seen.append(len(messages))
+        assert max_tokens == 30
+        return "The user asked about tokenizers."
+
+    policy = Policy(strategies=(Strategy.SUMMARIZE, Strategy.DROP_OLDEST), summary_max_tokens=30)
+    result = fit(conversation, 80, policy, counter="chars", summarize=summarize)
+    assert seen
+    assert seen[0] >= 1
+    assert isinstance(result.report.changes[0], Summarized)
+    assert result.messages[1]["content"] == "The user asked about tokenizers."
+
+
+def test_summarizer_exception_is_the_cause(conversation: Conversation) -> None:
+    def broken(_m: list[dict[str, Any]], _n: int) -> str:
+        raise RuntimeError("provider down")
+
+    policy = Policy(strategies=(Strategy.SUMMARIZE,))
+    with pytest.raises(SummarizerError) as info:
+        fit(conversation, 50, policy, counter="chars", summarize=broken)
+    assert isinstance(info.value.__cause__, RuntimeError)
+
+
+def test_errors_are_typed(conversation: Conversation) -> None:
+    with pytest.raises(BudgetUnreachableError):
+        fit(conversation, 5, counter="chars")
+    with pytest.raises(InvalidPolicyError):
+        fit(conversation, 50, Policy(pin=(99,)), counter="chars")
+    with pytest.raises(InvalidInputError):
+        fit([{"content": "no role"}], 50, counter="chars")
+    with pytest.raises(UnknownCounterError):
+        fit(conversation, 50, counter="gpt2")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="negative"):
+        fit(conversation, -1)
+
+
+def test_policy_is_validated_by_pydantic() -> None:
+    with pytest.raises(ValidationError):
+        Policy.model_validate({"pin_sytem": False})
+    with pytest.raises(ValidationError):
+        Policy(min_tool_result_tokens=-1)
+
+
+def test_count_tokens_matches_counters() -> None:
+    assert count_tokens("hello world") == 2
+    assert count_tokens("abcdefgh", "chars") == 2

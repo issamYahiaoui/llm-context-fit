@@ -1,0 +1,150 @@
+{
+  "name": "drop_oldest_only",
+  "budget": 120,
+  "counter": "chars",
+  "policy": {
+    "strategies": [
+      "drop_oldest"
+    ]
+  },
+  "summary": null,
+  "input": [
+    {
+      "role": "system",
+      "content": "You are a careful research assistant."
+    },
+    {
+      "role": "user",
+      "content": "Find results about structural truncation."
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c1",
+          "type": "function",
+          "function": {
+            "name": "search",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "c1",
+      "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"title\":\"Result 3\",\"url\":\"https://example.com/3\"},{\"id\":4,\"title\":\"Result 4\",\"url\":\"https://example.com/4\"},{\"id\":5,\"title\":\"Result 5\",\"url\":\"https://example.com/5\"},{\"id\":6,\"title\":\"Result 6\",\"url\":\"https://example.com/6\"},{\"id\":7,\"title\":\"Result 7\",\"url\":\"https://example.com/7\"},{\"id\":8,\"title\":\"Result 8\",\"url\":\"https://example.com/8\"},{\"id\":9,\"title\":\"Result 9\",\"url\":\"https://example.com/9\"},{\"id\":10,\"title\":\"Result 10\",\"url\":\"https://example.com/10\"},{\"id\":11,\"title\":\"Result 11\",\"url\":\"https://example.com/11\"},{\"id\":12,\"title\":\"Result 12\",\"url\":\"https://example.com/12\"},{\"id\":13,\"title\":\"Result 13\",\"url\":\"https://example.com/13\"},{\"id\":14,\"title\":\"Result 14\",\"url\":\"https://example.com/14\"},{\"id\":15,\"title\":\"Result 15\",\"url\":\"https://example.com/15\"},{\"id\":16,\"title\":\"Result 16\",\"url\":\"https://example.com/16\"},{\"id\":17,\"title\":\"Result 17\",\"url\":\"https://example.com/17\"},{\"id\":18,\"title\":\"Result 18\",\"url\":\"https://example.com/18\"},{\"id\":19,\"title\":\"Result 19\",\"url\":\"https://example.com/19\"},{\"id\":20,\"title\":\"Result 20\",\"url\":\"https://example.com/20\"},{\"id\":21,\"title\":\"Result 21\",\"url\":\"https://example.com/21\"},{\"id\":22,\"title\":\"Result 22\",\"url\":\"https://example.com/22\"},{\"id\":23,\"title\":\"Result 23\",\"url\":\"https://example.com/23\"},{\"id\":24,\"title\":\"Result 24\",\"url\":\"https://example.com/24\"},{\"id\":25,\"title\":\"Result 25\",\"url\":\"https://example.com/25\"},{\"id\":26,\"title\":\"Result 26\",\"url\":\"https://example.com/26\"},{\"id\":27,\"title\":\"Result 27\",\"url\":\"https://example.com/27\"},{\"id\":28,\"title\":\"Result 28\",\"url\":\"https://example.com/28\"},{\"id\":29,\"title\":\"Result 29\",\"url\":\"https://example.com/29\"},{\"id\":30,\"title\":\"Result 30\",\"url\":\"https://example.com/30\"},{\"id\":31,\"title\":\"Result 31\",\"url\":\"https://example.com/31\"},{\"id\":32,\"title\":\"Result 32\",\"url\":\"https://example.com/32\"},{\"id\":33,\"title\":\"Result 33\",\"url\":\"https://example.com/33\"},{\"id\":34,\"title\":\"Result 34\",\"url\":\"https://example.com/34\"},{\"id\":35,\"title\":\"Result 35\",\"url\":\"https://example.com/35\"},{\"id\":36,\"title\":\"Result 36\",\"url\":\"https://example.com/36\"},{\"id\":37,\"title\":\"Result 37\",\"url\":\"https://example.com/37\"},{\"id\":38,\"title\":\"Result 38\",\"url\":\"https://example.com/38\"},{\"id\":39,\"title\":\"Result 39\",\"url\":\"https://example.com/39\"}]"
+    },
+    {
+      "role": "assistant",
+      "content": "I found forty results. The first three look relevant."
+    },
+    {
+      "role": "user",
+      "content": "Open the issue about cut JSON."
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c2",
+          "type": "function",
+          "function": {
+            "name": "get_issue",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "c2",
+      "content": "{\"number\":42,\"title\":\"Cut JSON breaks the parser\",\"state\":\"open\",\"labels\":[\"bug\",\"parser\",\"p1\"],\"body\":\"When the tool result is cut in the middle the JSON no longer parses. This happened twice in review. The fix is to cut whole records.\",\"comments\":[{\"author\":\"user0\",\"text\":\"Comment number 0.\"},{\"author\":\"user1\",\"text\":\"Comment number 1.\"},{\"author\":\"user2\",\"text\":\"Comment number 2.\"},{\"author\":\"user3\",\"text\":\"Comment number 3.\"},{\"author\":\"user4\",\"text\":\"Comment number 4.\"},{\"author\":\"user5\",\"text\":\"Comment number 5.\"},{\"author\":\"user6\",\"text\":\"Comment number 6.\"},{\"author\":\"user7\",\"text\":\"Comment number 7.\"},{\"author\":\"user8\",\"text\":\"Comment number 8.\"},{\"author\":\"user9\",\"text\":\"Comment number 9.\"},{\"author\":\"user10\",\"text\":\"Comment number 10.\"},{\"author\":\"user11\",\"text\":\"Comment number 11.\"},{\"author\":\"user12\",\"text\":\"Comment number 12.\"},{\"author\":\"user13\",\"text\":\"Comment number 13.\"},{\"author\":\"user14\",\"text\":\"Comment number 14.\"},{\"author\":\"user15\",\"text\":\"Comment number 15.\"},{\"author\":\"user16\",\"text\":\"Comment number 16.\"},{\"author\":\"user17\",\"text\":\"Comment number 17.\"},{\"author\":\"user18\",\"text\":\"Comment number 18.\"},{\"author\":\"user19\",\"text\":\"Comment number 19.\"},{\"author\":\"user20\",\"text\":\"Comment number 20.\"},{\"author\":\"user21\",\"text\":\"Comment number 21.\"},{\"author\":\"user22\",\"text\":\"Comment number 22.\"},{\"author\":\"user23\",\"text\":\"Comment number 23.\"},{\"author\":\"user24\",\"text\":\"Comment number 24.\"}],\"reactions\":{\"+1\":12,\"-1\":0,\"heart\":3}}"
+    },
+    {
+      "role": "assistant",
+      "content": "Issue 42 says cut JSON breaks the parser."
+    },
+    {
+      "role": "user",
+      "content": "What should we do?"
+    }
+  ],
+  "expected": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are a careful research assistant."
+      },
+      {
+        "role": "assistant",
+        "content": "Issue 42 says cut JSON breaks the parser."
+      },
+      {
+        "role": "user",
+        "content": "What should we do?"
+      }
+    ],
+    "report": {
+      "budget": 120,
+      "counter": "chars",
+      "tokens_before": 1124,
+      "tokens_after": 44,
+      "messages_before": 10,
+      "messages_after": 3,
+      "changes": [
+        {
+          "action": "dropped",
+          "index": 1,
+          "role": "user",
+          "tokens": 15,
+          "reason": "over budget by 1004 tokens; oldest unpinned messages are dropped first"
+        },
+        {
+          "action": "dropped",
+          "index": 2,
+          "role": "assistant",
+          "tokens": 26,
+          "reason": "over budget by 989 tokens; oldest unpinned messages are dropped first"
+        },
+        {
+          "action": "dropped",
+          "index": 3,
+          "role": "tool",
+          "tokens": 608,
+          "reason": "dropped together with message 2, which calls it"
+        },
+        {
+          "action": "dropped",
+          "index": 4,
+          "role": "assistant",
+          "tokens": 20,
+          "reason": "over budget by 355 tokens; oldest unpinned messages are dropped first"
+        },
+        {
+          "action": "dropped",
+          "index": 5,
+          "role": "user",
+          "tokens": 12,
+          "reason": "over budget by 335 tokens; oldest unpinned messages are dropped first"
+        },
+        {
+          "action": "dropped",
+          "index": 6,
+          "role": "assistant",
+          "tokens": 26,
+          "reason": "over budget by 323 tokens; oldest unpinned messages are dropped first"
+        },
+        {
+          "action": "dropped",
+          "index": 7,
+          "role": "tool",
+          "tokens": 373,
+          "reason": "dropped together with message 6, which calls it"
+        }
+      ]
+    }
+  }
+}

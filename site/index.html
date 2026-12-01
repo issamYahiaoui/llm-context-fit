@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tailor: fit a conversation into a token budget</title>
+<meta name="description" content="Fit a conversation into a token budget without breaking it: tool results are cut by whole records, stay valid JSON, and say how much was removed.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root { --bg: #fbfaf8; --fg: #1d1b19; --muted: #6b6560; --line: #e4dfd8; --accent: #c2410c; --code: #f1ede7; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161513; --fg: #ece8e2; --muted: #a39d95; --line: #2e2b27; --accent: #fb923c; --code: #221f1c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 ui-sans-serif, system-ui, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 40px 16px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; display: flex; gap: 12px; align-items: center; }
+  h2 { font-size: 1.2rem; margin: 40px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  p.pitch { color: var(--muted); margin: 0 0 24px; font-size: 1.1rem; }
+  img.demo, video { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  pre { background: var(--code); padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 14px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.note { color: var(--muted); font-size: 13px; text-align: left; white-space: normal; }
+  ul { padding-left: 20px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>✂️ Tailor</h1>
+  <p class="pitch">Fit a conversation into a token budget without breaking it: tool results are cut by whole records, stay valid JSON, and say how much was removed.</p>
+
+  <img class="demo" src="demo.gif" alt="Terminal: tailor fits a 20,573-token agent session into 12,000 tokens; the cut tool result is still valid JSON and ends with '[truncated: 86 of 120 items omitted]'.">
+
+  <h2>Walkthrough</h2>
+  <video controls preload="metadata" poster="demo.png" src="walkthrough.mp4">
+    <a href="walkthrough.mp4">Download the walkthrough video</a>
+  </video>
+
+  <h2>What it guarantees</h2>
+  <ul>
+    <li>The result never exceeds the budget, as counted by the chosen tokenizer (o200k, cl100k, or a character estimate).</li>
+    <li>Pinned messages (system, the last user turn, anything you pin) are never dropped or changed.</li>
+    <li>A cut JSON tool result always parses: arrays lose whole elements, objects lose whole fields, and a note gives the true total.</li>
+    <li>A tool call and its results are kept or dropped together, so the conversation stays valid for the API.</li>
+    <li>The report lists every change and why.</li>
+  </ul>
+
+  <h2>Use it</h2>
+<pre><code># CLI
+tailor session.json --budget 8000 --out fitted.json
+
+# Python
+from llm_context_fit import fit, Policy
+result = fit(messages, budget=8000, policy=Policy(tool_result_max_tokens=1500))
+
+// Node
+import { fit } from "llm-context-fit";
+const { messages, report } = fit(conversation, 8000, { tool_result_max_tokens: 1500 });</code></pre>
+
+  <h2>By the numbers</h2>
+  <table>
+{{NUMBERS}}
+  </table>
+  <p class="note">Raw data: <a href="bench.json">bench.json</a>, <a href="stats.json">stats.json</a>.</p>
+
+  <h2>When not to use it</h2>
+  <ul>
+    <li>You need to keep the meaning of everything: Tailor cuts and drops; it does not compress semantically.</li>
+    <li>Your provider counts tokens differently from tiktoken (Anthropic, Gemini): use a margin or the character estimate.</li>
+    <li>Your messages use content-part arrays or provider-specific tool blocks: those are kept or dropped whole, never cut.</li>
+  </ul>
+</main>
+</body>
+</html>

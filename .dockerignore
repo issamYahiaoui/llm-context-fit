@@ -1,0 +1,9 @@
+target
+**/node_modules
+**/.venv
+**/dist
+**/native/*.node
+.git
+assets
+docs
+site/dist

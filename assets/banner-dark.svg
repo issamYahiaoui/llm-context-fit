@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320">
+  <rect width="1280" height="320" fill="#161513"/>
+  <rect x="0" y="0" width="12" height="320" fill="#fb923c"/>
+  <g transform="translate(96 88) scale(6)" fill="none" stroke="#ece8e2" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="6" cy="6" r="3"/>
+    <circle cx="6" cy="18" r="3"/>
+    <path d="M8.5 7.7 20 18"/>
+    <path d="M8.5 16.3 20 6"/>
+    <path d="M14 12h1" stroke="#fb923c"/>
+  </g>
+  <text x="300" y="168" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="88" font-weight="700" fill="#ece8e2">Tailor</text>
+  <text x="304" y="222" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#a39d95">Fit a conversation into a token budget without breaking it.</text>
+  <text x="304" y="262" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22" fill="#fb923c">llm-context-fit</text>
+</svg>

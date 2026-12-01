@@ -1,0 +1,18 @@
+[package]
+name = "tailor-cli"
+description = "Fit a recorded conversation into a token budget and print what changed."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "tailor"
+path = "src/main.rs"
+
+[dependencies]
+tailor-core.workspace = true
+serde_json.workspace = true
+clap = { version = "4.6", features = ["derive"] }

@@ -1,0 +1,23 @@
+//! Fit a conversation into a token budget without breaking it.
+//!
+//! Layers, dependencies pointing inward:
+//! - [`domain`]: messages, policies, structural truncation, the report. Pure.
+//! - [`ports`]: the token counter and summariser interfaces.
+//! - [`application`]: the `fit` use case.
+//! - [`adapters`]: token counter implementations.
+
+pub mod adapters;
+pub mod application;
+pub mod domain;
+pub mod error;
+pub mod ports;
+
+pub use adapters::{CharEstimate, counter_by_name};
+#[cfg(feature = "tiktoken")]
+pub use adapters::{Encoding, Tiktoken};
+pub use application::fit::{FitOutcome, fit, fit_json};
+pub use domain::message::Message;
+pub use domain::policy::{Policy, Strategy};
+pub use domain::report::{Change, Report, TruncationKind};
+pub use error::FitError;
+pub use ports::{Summarizer, TokenCounter};
