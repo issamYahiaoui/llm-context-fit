@@ -1,0 +1,22 @@
+[package]
+name = "tailor-core"
+description = "Fit a conversation into a token budget without breaking it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["tiktoken"]
+tiktoken = ["dep:tiktoken-rs"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tiktoken-rs = { version = "0.12", optional = true }
+
+[dev-dependencies]
+proptest = "1.12"

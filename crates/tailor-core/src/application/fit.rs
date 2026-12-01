@@ -1,0 +1,374 @@
+//! The `fit` use case: bring a conversation under a token budget.
+//!
+//! Order of work: pin, apply the per-result cap, then run the policy's strategies in
+//! order until the conversation fits. Tool calls and their results are kept or removed
+//! together, so the output stays a valid conversation.
+
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
+use crate::adapters::counter_by_name;
+use crate::domain::message::{Message, REPLY_OVERHEAD, groups};
+use crate::domain::policy::{Policy, Strategy};
+use crate::domain::report::{Change, Report};
+use crate::domain::truncate_json::truncate_json;
+use crate::domain::truncate_text::truncate_text;
+use crate::error::FitError;
+use crate::ports::{Summarizer, TokenCounter};
+
+/// The fitted conversation and what was done to it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FitOutcome {
+    pub messages: Vec<Message>,
+    pub report: Report,
+}
+
+/// Fits `messages` into `budget` tokens as counted by `counter`.
+///
+/// Guarantees on success: the result counts at most `budget` tokens; pinned messages
+/// are present and unchanged; every cut JSON tool result still parses.
+pub fn fit(
+    messages: Vec<Message>,
+    budget: usize,
+    policy: &Policy,
+    counter: &dyn TokenCounter,
+    summarizer: Option<&dyn Summarizer>,
+) -> Result<FitOutcome, FitError> {
+    if let Some(bad) = policy.pin.iter().find(|&&i| i >= messages.len()) {
+        return Err(FitError::InvalidPolicy(format!(
+            "pin index {bad} is out of range for {} messages",
+            messages.len()
+        )));
+    }
+    let mut run = Run::new(messages, budget, policy, counter);
+    if let Some(cap) = policy.tool_result_max_tokens {
+        run.cap_tool_results(cap);
+    }
+    for strategy in &policy.strategies {
+        if run.fits() {
+            break;
+        }
+        match strategy {
+            Strategy::TruncateToolResults => run.truncate_tool_results(),
+            Strategy::Summarize => {
+                if let Some(summarizer) = summarizer {
+                    run.summarize(summarizer)?;
+                }
+            }
+            Strategy::DropOldest => run.drop_oldest(),
+        }
+    }
+    if !run.fits() {
+        return Err(FitError::BudgetUnreachable { budget, reached: run.total });
+    }
+    Ok(run.finish())
+}
+
+/// JSON in, JSON out: the entry point the Python and Node bindings share.
+/// Returns `(messages_json, report_json)`.
+pub fn fit_json(
+    messages_json: &str,
+    budget: usize,
+    policy_json: Option<&str>,
+    counter: &str,
+    summarizer: Option<&dyn Summarizer>,
+) -> Result<(String, String), FitError> {
+    let messages: Vec<Message> =
+        serde_json::from_str(messages_json).map_err(|e| FitError::InvalidInput(e.to_string()))?;
+    let policy: Policy = match policy_json {
+        Some(text) => serde_json::from_str(text).map_err(|e| FitError::InvalidPolicy(e.to_string()))?,
+        None => Policy::default(),
+    };
+    let counter = counter_by_name(counter)?;
+    let outcome = fit(messages, budget, &policy, counter.as_ref(), summarizer)?;
+    Ok((to_json(&outcome.messages), to_json(&outcome.report)))
+}
+
+fn to_json<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_string(value).expect("plain data always serialises")
+}
+
+/// An input message, as the report describes it.
+#[derive(Clone, Debug, PartialEq)]
+struct Covered {
+    index: usize,
+    role: String,
+    tokens: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Origin {
+    Input(usize),
+    Summary(Vec<Covered>),
+}
+
+#[derive(Clone, Debug)]
+struct Slot {
+    origin: Origin,
+    group: usize,
+    message: Message,
+    original_content: Value,
+    original_tokens: usize,
+    tokens: usize,
+    pinned: bool,
+}
+
+struct Run<'a> {
+    slots: Vec<Slot>,
+    budget: usize,
+    total: usize,
+    tokens_before: usize,
+    messages_before: usize,
+    next_group: usize,
+    policy: &'a Policy,
+    counter: &'a dyn TokenCounter,
+    truncations: BTreeMap<usize, Change>,
+    changes: Vec<Change>,
+}
+
+impl<'a> Run<'a> {
+    fn new(messages: Vec<Message>, budget: usize, policy: &'a Policy, counter: &'a dyn TokenCounter) -> Self {
+        let last_user = messages.iter().rposition(|m| m.role == "user");
+        let mut group_of = vec![0; messages.len()];
+        let all_groups = groups(&messages);
+        for (g, range) in all_groups.iter().enumerate() {
+            for i in range.clone() {
+                group_of[i] = g;
+            }
+        }
+        let slots: Vec<Slot> = messages
+            .into_iter()
+            .enumerate()
+            .map(|(i, message)| {
+                let pinned = message.pinned
+                    || (policy.pin_system && matches!(message.role.as_str(), "system" | "developer"))
+                    || (policy.pin_last_user && Some(i) == last_user)
+                    || policy.pin.contains(&i);
+                let tokens = message.tokens(counter);
+                Slot {
+                    origin: Origin::Input(i),
+                    group: group_of[i],
+                    original_content: message.content.clone(),
+                    original_tokens: tokens,
+                    tokens,
+                    pinned,
+                    message,
+                }
+            })
+            .collect();
+        let total = REPLY_OVERHEAD + slots.iter().map(|s| s.tokens).sum::<usize>();
+        Self {
+            messages_before: slots.len(),
+            slots,
+            budget,
+            total,
+            tokens_before: total,
+            next_group: all_groups.len(),
+            policy,
+            counter,
+            truncations: BTreeMap::new(),
+            changes: Vec::new(),
+        }
+    }
+
+    fn fits(&self) -> bool {
+        self.total <= self.budget
+    }
+
+    fn excess(&self) -> usize {
+        self.total.saturating_sub(self.budget)
+    }
+
+    fn is_cuttable_tool_result(slot: &Slot) -> bool {
+        !slot.pinned && slot.message.is_tool_result() && slot.original_content.is_string()
+    }
+
+    fn cap_tool_results(&mut self, cap: usize) {
+        for i in 0..self.slots.len() {
+            let slot = &self.slots[i];
+            if Self::is_cuttable_tool_result(slot) && slot.message.content_tokens(self.counter) > cap {
+                self.cut(i, cap, format!("tool result over the {cap}-token cap"));
+            }
+        }
+    }
+
+    fn truncate_tool_results(&mut self) {
+        let floor = self.policy.min_tool_result_tokens;
+        for i in 0..self.slots.len() {
+            if self.fits() {
+                return;
+            }
+            if !Self::is_cuttable_tool_result(&self.slots[i]) {
+                continue;
+            }
+            let current = self.slots[i].message.content_tokens(self.counter);
+            let target = current.saturating_sub(self.excess()).max(floor);
+            if target < current {
+                let reason = format!("over budget by {} tokens; oldest tool results are cut first", self.excess());
+                self.cut(i, target, reason);
+            }
+        }
+    }
+
+    /// Cuts slot `i`'s original content to `target` tokens if that saves anything.
+    fn cut(&mut self, i: usize, target: usize, reason: String) {
+        let counter = self.counter;
+        let slot = &mut self.slots[i];
+        let Some(text) = slot.original_content.as_str() else { return };
+        let t = truncate_json(text, target, counter).unwrap_or_else(|| truncate_text(text, target, counter));
+        if t.tokens >= slot.message.content_tokens(counter) {
+            return;
+        }
+        slot.message.content = Value::String(t.content);
+        let tokens = slot.message.tokens(counter);
+        self.total = self.total - slot.tokens + tokens;
+        slot.tokens = tokens;
+        if let Origin::Input(index) = slot.origin {
+            self.truncations.insert(
+                index,
+                Change::Truncated {
+                    index,
+                    role: slot.message.role.clone(),
+                    kind: t.kind,
+                    kept: t.kept,
+                    total: t.total,
+                    unit: t.kind.unit().to_owned(),
+                    tokens_before: slot.original_tokens,
+                    tokens_after: tokens,
+                    reason,
+                },
+            );
+        }
+    }
+
+    /// Group ids in conversation order, with whether each may be removed.
+    fn group_order(&self) -> Vec<(usize, bool)> {
+        let mut out: Vec<(usize, bool)> = Vec::new();
+        for slot in &self.slots {
+            match out.last_mut() {
+                Some((g, removable)) if *g == slot.group => *removable &= !slot.pinned,
+                _ => out.push((slot.group, !slot.pinned)),
+            }
+        }
+        out
+    }
+
+    fn group_tokens(&self, group: usize) -> usize {
+        self.slots.iter().filter(|s| s.group == group).map(|s| s.tokens).sum()
+    }
+
+    fn summarize(&mut self, summarizer: &dyn Summarizer) -> Result<(), FitError> {
+        let limit = self.policy.summary_max_tokens;
+        let role = self.policy.summary_role.clone();
+        let summary_cost = Message::new(role.clone(), "").tokens(self.counter) + limit;
+        let needed = self.excess() + summary_cost;
+        let mut chosen = Vec::new();
+        let mut freed = 0;
+        for (group, removable) in self.group_order().into_iter().skip_while(|(_, r)| !r) {
+            if !removable || freed >= needed {
+                break;
+            }
+            freed += self.group_tokens(group);
+            chosen.push(group);
+        }
+        if freed <= summary_cost {
+            return Ok(());
+        }
+        let taken: Vec<&Slot> = self.slots.iter().filter(|s| chosen.contains(&s.group)).collect();
+        let inputs: Vec<Message> = taken.iter().map(|s| s.message.clone()).collect();
+        let text = summarizer.summarize(&inputs, limit).map_err(FitError::SummarizerFailed)?;
+        let text = truncate_text(&text, limit, self.counter).content;
+        let message = Message::new(role, text);
+        let tokens = message.tokens(self.counter);
+        if tokens >= freed {
+            return Ok(());
+        }
+        let covered: Vec<Covered> = taken.iter().flat_map(|s| covered(s)).collect();
+        let indices: Vec<usize> = covered.iter().map(|c| c.index).collect();
+        let tokens_before = covered.iter().map(|c| c.tokens).sum();
+        let reason = format!("over budget by {} tokens; oldest unpinned messages summarised", self.excess());
+        let position = self.slots.iter().position(|s| chosen.contains(&s.group)).expect("chosen is not empty");
+        self.slots.retain(|s| !chosen.contains(&s.group));
+        for index in &indices {
+            self.truncations.remove(index);
+        }
+        let summary = Slot {
+            origin: Origin::Summary(covered),
+            group: self.next_group,
+            original_content: message.content.clone(),
+            original_tokens: tokens,
+            tokens,
+            pinned: false,
+            message,
+        };
+        self.next_group += 1;
+        self.slots.insert(position, summary);
+        self.total = self.total - freed + tokens;
+        self.changes.push(Change::Summarized { indices, tokens_before, tokens_after: tokens, reason });
+        Ok(())
+    }
+
+    fn drop_oldest(&mut self) {
+        for (group, removable) in self.group_order() {
+            if self.fits() {
+                return;
+            }
+            if !removable {
+                continue;
+            }
+            let reason = format!("over budget by {} tokens; oldest unpinned messages are dropped first", self.excess());
+            let (gone, kept): (Vec<Slot>, Vec<Slot>) =
+                std::mem::take(&mut self.slots).into_iter().partition(|s| s.group == group);
+            self.slots = kept;
+            let mut first_index = None;
+            for slot in gone {
+                self.total -= slot.tokens;
+                self.record_drop(slot, &reason, &mut first_index);
+            }
+        }
+    }
+
+    fn record_drop(&mut self, slot: Slot, reason: &str, first_index: &mut Option<usize>) {
+        if let Origin::Summary(covered) = &slot.origin {
+            let indices: Vec<usize> = covered.iter().map(|c| c.index).collect();
+            self.changes.retain(|c| !matches!(c, Change::Summarized { indices: s, .. } if *s == indices));
+        }
+        for c in covered(&slot) {
+            self.truncations.remove(&c.index);
+            let reason = match *first_index {
+                Some(first) => format!("dropped together with message {first}, which calls it"),
+                None => reason.to_owned(),
+            };
+            if matches!(slot.origin, Origin::Input(_)) {
+                first_index.get_or_insert(c.index);
+            }
+            self.changes.push(Change::Dropped { index: c.index, role: c.role, tokens: c.tokens, reason });
+        }
+    }
+
+    fn finish(self) -> FitOutcome {
+        let mut changes: Vec<Change> = self.truncations.into_values().chain(self.changes).collect();
+        changes.sort_by_key(Change::first_index);
+        let report = Report {
+            budget: self.budget,
+            counter: self.counter.name().to_owned(),
+            tokens_before: self.tokens_before,
+            tokens_after: self.total,
+            messages_before: self.messages_before,
+            messages_after: self.slots.len(),
+            changes,
+        };
+        FitOutcome { messages: self.slots.into_iter().map(|s| s.message).collect(), report }
+    }
+}
+
+/// The input messages a slot stands for.
+fn covered(slot: &Slot) -> Vec<Covered> {
+    match &slot.origin {
+        Origin::Input(index) => {
+            vec![Covered { index: *index, role: slot.message.role.clone(), tokens: slot.original_tokens }]
+        }
+        Origin::Summary(covered) => covered.clone(),
+    }
+}

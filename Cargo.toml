@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/tailor-core", "crates/tailor-cli", "bindings/python"]
+default-members = ["crates/tailor-core", "crates/tailor-cli", "bindings/python"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/issamYahiaoui/llm-context-fit"
+
+[workspace.dependencies]
+tailor-core = { path = "crates/tailor-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

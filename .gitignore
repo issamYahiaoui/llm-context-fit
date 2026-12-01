@@ -1,0 +1,14 @@
+/target
+.venv/
+__pycache__/
+*.so
+*.node
+node_modules/
+.pytest_cache/
+.ruff_cache/
+dist/
+.env
+.wrangler/
+/site/dist/
+coverage/
+*.profraw
