@@ -1,4 +1,4 @@
-use tiktoken_rs::{CoreBPE, cl100k_base_singleton, o200k_base_singleton};
+use bpe_openai::{Tokenizer, cl100k_base, o200k_base};
 
 use crate::ports::TokenCounter;
 
@@ -11,10 +11,11 @@ pub enum Encoding {
     Cl100kBase,
 }
 
-/// Exact token counts for OpenAI encodings, through `tiktoken-rs`.
+/// Exact tiktoken token counts for OpenAI encodings, through GitHub's `bpe-openai`,
+/// which produces the same tokens as tiktoken at about twice the speed of `tiktoken-rs`.
 /// Special-token text is counted as ordinary text.
 pub struct Tiktoken {
-    bpe: &'static CoreBPE,
+    bpe: &'static Tokenizer,
     name: &'static str,
 }
 
@@ -22,15 +23,15 @@ impl Tiktoken {
     /// Loads the encoding once per process; later calls reuse it.
     pub fn new(encoding: Encoding) -> Self {
         match encoding {
-            Encoding::O200kBase => Self { bpe: o200k_base_singleton(), name: "o200k" },
-            Encoding::Cl100kBase => Self { bpe: cl100k_base_singleton(), name: "cl100k" },
+            Encoding::O200kBase => Self { bpe: o200k_base(), name: "o200k" },
+            Encoding::Cl100kBase => Self { bpe: cl100k_base(), name: "cl100k" },
         }
     }
 }
 
 impl TokenCounter for Tiktoken {
     fn count(&self, text: &str) -> usize {
-        self.bpe.count_ordinary(text)
+        self.bpe.count(text)
     }
 
     fn name(&self) -> &str {
