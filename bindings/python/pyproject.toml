@@ -1,0 +1,51 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "llm-context-fit"
+version = "0.1.0"
+description = "Fit a conversation into a token budget without breaking it."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.14,<3"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Rust",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/issamYahiaoui/llm-context-fit"
+
+[dependency-groups]
+dev = [
+  "maturin>=1.16,<2",
+  "pytest>=9.2",
+  "hypothesis>=6.170",
+  "ruff>=0.17",
+  "pyright>=1.1.414",
+  "tiktoken>=0.14",
+]
+
+[tool.maturin]
+python-source = "python"
+module-name = "llm_context_fit._native"
+manifest-path = "Cargo.toml"
+features = ["pyo3/extension-module"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ANN", "PT"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+include = ["python", "tests", "../../bench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

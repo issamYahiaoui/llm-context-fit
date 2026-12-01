@@ -1,0 +1,46 @@
+"""Fit a conversation into a token budget without breaking it.
+
+>>> from llm_context_fit import fit
+>>> result = fit(messages, budget=4000)
+>>> result.messages, result.report.changes
+"""
+
+from llm_context_fit._fit import FitResult, count_tokens, fit
+from llm_context_fit._models import (
+    Change,
+    Counter,
+    Dropped,
+    Policy,
+    Report,
+    Strategy,
+    Summarized,
+    Truncated,
+)
+from llm_context_fit._native import (
+    BudgetUnreachableError,
+    InvalidInputError,
+    InvalidPolicyError,
+    SummarizerError,
+    TailorError,
+    UnknownCounterError,
+)
+
+__all__ = [
+    "BudgetUnreachableError",
+    "Change",
+    "Counter",
+    "Dropped",
+    "FitResult",
+    "InvalidInputError",
+    "InvalidPolicyError",
+    "Policy",
+    "Report",
+    "Strategy",
+    "SummarizerError",
+    "Summarized",
+    "TailorError",
+    "Truncated",
+    "UnknownCounterError",
+    "count_tokens",
+    "fit",
+]
