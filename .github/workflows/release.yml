@@ -1,0 +1,134 @@
+name: Release
+
+# Runs only after CI has passed on main. Cuts a release with semantic-release, regenerates
+# the demo and the walkthrough, then deploys the site to Cloudflare and smoke-tests it.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    outputs:
+      released: ${{ steps.version.outputs.released }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Start versions below 1.0.0
+        # semantic-release starts at 1.0.0 when no tag exists; a v0.0.0 root tag keeps it on 0.x.
+        run: |
+          if [ -z "$(git tag --list 'v*')" ]; then
+            git tag v0.0.0 "$(git rev-list --max-parents=0 HEAD | tail -1)"
+            git push origin v0.0.0
+          fi
+          git tag --list 'v*' | sort -V | tail -1 > /tmp/before
+          git checkout -B main
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - name: Demo tools (vhs, ttyd, ffmpeg, jq)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ttyd ffmpeg jq
+          go install github.com/charmbracelet/vhs@v0.12.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - name: semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          npx --yes
+          -p semantic-release@26.0.1
+          -p @semantic-release/changelog@7.0.0
+          -p @semantic-release/exec@7.1.0
+          -p @semantic-release/git@11.0.1
+          -p @semantic-release/npm@13.2.0
+          -p conventional-changelog-conventionalcommits@10.4.1
+          semantic-release
+      - id: version
+        run: |
+          after="$(git tag --list 'v*' | sort -V | tail -1)"
+          if [ "$after" != "$(cat /tmp/before)" ]; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "version=${after#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: v${{ needs.release.outputs.version }}
+    steps:
+      - name: Skip without Cloudflare secrets
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; skipping the deploy."
+      - uses: actions/checkout@v5
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v5
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        with:
+          node-version: 22
+      - name: Build the site
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: python3 scripts/build_site.py
+      - name: Deploy to Cloudflare Workers
+        id: deploy
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          npx --yes wrangler@4.170.0 deploy | tee deploy.log
+          url="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)"
+          test -n "$url" || { echo "::error::no workers.dev URL in the deploy output"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Smoke test the live site
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          fail() {
+            echo "::error::smoke test failed: $1"
+            gh release view "$TAG" --json body -q .body > notes.md
+            printf '\n\n> [!WARNING]\n> Deploy smoke test failed: %s (%s)\n' "$1" "$URL" >> notes.md
+            gh release edit "$TAG" --notes-file notes.md
+            exit 1
+          }
+          for i in 1 2 3 4 5; do curl -fsS "$URL/" -o index.html && break; sleep 5; done
+          grep -q "Tailor" index.html || fail "home page does not mention Tailor"
+          for path in demo.gif walkthrough.mp4 bench.json; do
+            curl -fsSI "$URL/$path" > /dev/null || fail "$path is not served"
+          done
+          gh release view "$TAG" --json body -q .body > notes.md
+          printf '\n\nLive site: %s\n' "$URL" >> notes.md
+          gh release edit "$TAG" --notes-file notes.md
