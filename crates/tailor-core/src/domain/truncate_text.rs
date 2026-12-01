@@ -2,6 +2,7 @@
 
 use super::Truncation;
 use super::report::TruncationKind;
+use super::search::gallop;
 use crate::ports::TokenCounter;
 
 /// The note appended to cut text.
@@ -16,8 +17,18 @@ const SHORT_MARKER: &str = "[truncated]";
 /// The result always fits: when not even the note fits, a shorter note or an empty
 /// string is returned.
 pub fn truncate_text(text: &str, target: usize, counter: &dyn TokenCounter) -> Truncation {
+    truncate_text_counted(text, None, target, counter)
+}
+
+/// [`truncate_text`] when the caller already knows how many tokens `text` has.
+pub fn truncate_text_counted(
+    text: &str,
+    known: Option<usize>,
+    target: usize,
+    counter: &dyn TokenCounter,
+) -> Truncation {
     let total = text.chars().count();
-    let tokens = counter.count(text);
+    let tokens = known.unwrap_or_else(|| counter.count(text));
     if tokens <= target {
         return Truncation { content: text.to_owned(), tokens, kind: TruncationKind::Text, kept: total, total };
     }
@@ -31,8 +42,10 @@ pub fn truncate_text(text: &str, target: usize, counter: &dyn TokenCounter) -> T
         let n = counter.count(&candidate);
         (n <= target).then_some((candidate, n, kept))
     };
-    for cuts in [sentence_ends(text), word_ends(text), char_ends(text)] {
-        if let Some((content, tokens, kept)) = largest_fitting(&cuts, &fits) {
+    let boundaries: [fn(&str) -> Vec<usize>; 3] = [sentence_ends, word_ends, char_ends];
+    for find in boundaries {
+        let cuts = find(text);
+        if let Some((_, (content, tokens, kept))) = gallop(cuts.len(), |i| fits(cuts[i])) {
             return Truncation { content, tokens, kind: TruncationKind::Text, kept, total };
         }
     }
@@ -44,24 +57,6 @@ pub fn truncate_text(text: &str, target: usize, counter: &dyn TokenCounter) -> T
         kept: 0,
         total,
     }
-}
-
-/// Binary search for the largest cut that fits. Assumes fit is monotone in the cut,
-/// which holds closely for real tokenizers; every accepted cut is checked exactly.
-fn largest_fitting<T>(cuts: &[usize], fits: &impl Fn(usize) -> Option<T>) -> Option<T> {
-    let (mut lo, mut hi) = (0usize, cuts.len());
-    let mut best = None;
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
-        match fits(cuts[mid]) {
-            Some(found) => {
-                best = Some(found);
-                lo = mid + 1;
-            }
-            None => hi = mid,
-        }
-    }
-    best
 }
 
 /// Byte offsets just after each sentence end (`.`, `!`, `?` before whitespace, or a

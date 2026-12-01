@@ -6,6 +6,8 @@ pub mod report;
 pub mod truncate_json;
 pub mod truncate_text;
 
+mod search;
+
 /// Result of cutting one piece of content down to a token target.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Truncation {

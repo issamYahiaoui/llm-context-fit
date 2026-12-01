@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 
 use super::Truncation;
 use super::report::TruncationKind;
+use super::search::gallop;
 use super::truncate_text::truncate_text;
 use crate::ports::TokenCounter;
 
@@ -20,12 +21,25 @@ const MAX_SHRINK_STEPS: usize = 8;
 /// numbers, booleans and null are kept whole. Returns `Some` with `tokens > target` when
 /// nothing valid fits; callers then drop the message instead.
 pub fn truncate_json(text: &str, target: usize, counter: &dyn TokenCounter) -> Option<Truncation> {
+    truncate_json_counted(text, None, target, counter)
+}
+
+/// [`truncate_json`] when the caller already knows how many tokens `text` has.
+pub fn truncate_json_counted(
+    text: &str,
+    known: Option<usize>,
+    target: usize,
+    counter: &dyn TokenCounter,
+) -> Option<Truncation> {
     let value: Value = serde_json::from_str(text).ok()?;
     if !(value.is_array() || value.is_object()) {
         return Some(truncate_scalar(text, &value, target, counter));
     }
     let compact = value.to_string();
-    let compact_tokens = counter.count(&compact);
+    let compact_tokens = match known {
+        Some(tokens) if compact == text => tokens,
+        _ => counter.count(&compact),
+    };
     if compact_tokens <= target {
         return Some(Truncation {
             kept: compact.chars().count(),
@@ -41,7 +55,7 @@ pub fn truncate_json(text: &str, target: usize, counter: &dyn TokenCounter) -> O
         Value::Object(map) => (TruncationKind::JsonObject, map.len()),
         _ => unreachable!("checked above"),
     };
-    let fitted = fitter.fit(&value, target).unwrap_or_else(|| fitter.minimal(&value));
+    let fitted = fitter.fit_known_over(&value, target).unwrap_or_else(|| fitter.minimal(&value));
     let content = fitted.value.to_string();
     Some(Truncation { tokens: counter.count(&content), content, kind, kept: fitted.kept, total })
 }
@@ -91,7 +105,9 @@ impl Fitter<'_> {
 
     /// The largest prefix of `value` that fits in `budget`, or `None` if nothing does.
     fn fit(&self, value: &Value, budget: usize) -> Option<Fitted> {
-        if self.cost(value) <= budget {
+        // Every token is at least one byte, so short values fit without counting.
+        let serialized = value.to_string();
+        if serialized.len() <= budget || self.counter.count(&serialized) <= budget {
             let kept = match value {
                 Value::Array(a) => a.len(),
                 Value::Object(o) => o.len(),
@@ -99,6 +115,11 @@ impl Fitter<'_> {
             };
             return Some(Fitted { value: value.clone(), kept });
         }
+        self.fit_known_over(value, budget)
+    }
+
+    /// Like [`Self::fit`], for a value already known not to fit whole.
+    fn fit_known_over(&self, value: &Value, budget: usize) -> Option<Fitted> {
         match value {
             Value::Array(items) => {
                 self.fit_sequence(items.len(), budget, |k, partial| build_array(items, k, partial), |k| &items[k])
@@ -147,19 +168,13 @@ impl Fitter<'_> {
         build: impl Fn(usize, Option<Value>) -> Value,
         element: impl Fn(usize) -> &'v Value,
     ) -> Option<Fitted> {
-        let fits = |k: usize| self.cost(&build(k, None)) <= budget;
-        if !fits(0) {
-            return None;
-        }
-        let (mut lo, mut hi) = (0usize, n);
-        while hi - lo > 1 {
-            let mid = lo + (hi - lo) / 2;
-            if fits(mid) { lo = mid } else { hi = mid }
-        }
-        let k = lo;
-        let base = build(k, None);
+        let (k, (base, base_cost)) = gallop(n, |k| {
+            let candidate = build(k, None);
+            let cost = self.cost(&candidate);
+            (cost <= budget).then_some((candidate, cost))
+        })?;
         if k < n {
-            let slack = budget.saturating_sub(self.cost(&base));
+            let slack = budget.saturating_sub(base_cost);
             if slack >= MIN_PARTIAL_TOKENS {
                 let partial = self.shrink(budget, slack.saturating_sub(1), |sub| {
                     let inner = self.fit(element(k), sub)?;

@@ -34,6 +34,35 @@ class Unreachable(Exception):
     pass
 
 
+# --- search -----------------------------------------------------------------------------
+
+
+def gallop[T](length: int, probe: Callable[[int], T | None]) -> tuple[int, T] | None:
+    """Largest i < length with probe(i) not None: probes 1, 2, 4, ... then bisects."""
+    if length == 0:
+        return None
+    first = probe(0)
+    if first is None:
+        return None
+    best: tuple[int, T] = (0, first)
+    nxt = 1
+    while nxt < length:
+        found = probe(nxt)
+        if found is None:
+            break
+        best = (nxt, found)
+        nxt *= 2
+    lo, hi = best[0] + 1, min(nxt, length)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        found = probe(mid)
+        if found is None:
+            hi = mid
+        else:
+            best, lo = (mid, found), mid + 1
+    return best
+
+
 # --- text -------------------------------------------------------------------------------
 
 
@@ -67,10 +96,12 @@ def word_ends(text: str) -> list[int]:
     return out
 
 
-def truncate_text(text: str, target: int, count: Count) -> tuple[str, int, int, int]:
+def truncate_text(
+    text: str, target: int, count: Count, known: int | None = None
+) -> tuple[str, int, int, int]:
     """Returns (content, tokens, kept_chars, total_chars)."""
     total = len(text)
-    tokens = count(text)
+    tokens = count(text) if known is None else known
     if tokens <= target:
         return text, tokens, total, total
 
@@ -81,15 +112,9 @@ def truncate_text(text: str, target: int, count: Count) -> tuple[str, int, int, 
         return (candidate, n, len(kept)) if n <= target else None
 
     for cuts in (sentence_ends(text), word_ends(text), list(range(1, len(text)))):
-        lo, hi, best = 0, len(cuts), None
-        while lo < hi:
-            mid = (lo + hi) // 2
-            found = fits(cuts[mid])
-            if found:
-                best, lo = found, mid + 1
-            else:
-                hi = mid
-        if best:
+        found = gallop(len(cuts), lambda i, c=cuts: fits(c[i]))
+        if found:
+            best = found[1]
             return best[0], best[1], best[2], total
     for fallback in ("[truncated]", ""):
         if count(fallback) <= target:
@@ -132,11 +157,15 @@ class Fitter:
         return self.count(dumps(value))
 
     def fit(self, value: Any, budget: int) -> tuple[Any, int] | None:
-        if self.cost(value) <= budget:
+        serialized = dumps(value)
+        if len(serialized.encode()) <= budget or self.count(serialized) <= budget:
             sized = isinstance(value, list | dict)
             kept = len(cast(list[Any], value)) if sized else 1
             whole: tuple[Any, int] = (value, kept)
             return whole
+        return self.fit_known_over(value, budget)
+
+    def fit_known_over(self, value: Any, budget: int) -> tuple[Any, int] | None:
         if isinstance(value, list):
             items = cast(list[Any], value)
             return self.fit_sequence(
@@ -166,22 +195,17 @@ class Fitter:
         build: Callable[[int, Any, bool], Any],
         element: Callable[[int], Any],
     ) -> tuple[Any, int] | None:
-        def fits(k: int) -> bool:
-            return self.cost(build(k, None, False)) <= budget
+        def probe(k: int) -> tuple[Any, int] | None:
+            candidate = build(k, None, False)
+            cost = self.cost(candidate)
+            return (candidate, cost) if cost <= budget else None
 
-        if not fits(0):
+        found = gallop(n, probe)
+        if found is None:
             return None
-        lo, hi = 0, n
-        while hi - lo > 1:
-            mid = (lo + hi) // 2
-            if fits(mid):
-                lo = mid
-            else:
-                hi = mid
-        k = lo
-        base = build(k, None, False)
+        k, (base, base_cost) = found
         if k < n:
-            slack = max(budget - self.cost(base), 0)
+            slack = max(budget - base_cost, 0)
             if slack >= MIN_PARTIAL_TOKENS:
 
                 def attempt(sub: int) -> Any:
@@ -209,7 +233,9 @@ class Fitter:
         return None
 
 
-def truncate_scalar(text: str, value: Any, target: int, count: Count) -> tuple[str, int, str, int, int]:
+def truncate_scalar(
+    text: str, value: Any, target: int, count: Count
+) -> tuple[str, int, str, int, int]:
     fitted = Fitter(count).fit(value, target) if isinstance(value, str) else None
     content = text if fitted is None else dumps(fitted[0])
     kept = len(content)
@@ -220,7 +246,9 @@ def truncate_scalar(text: str, value: Any, target: int, count: Count) -> tuple[s
     return content, count(content), "text", kept, total
 
 
-def truncate_json(text: str, target: int, count: Count) -> tuple[str, int, str, int, int] | None:
+def truncate_json(
+    text: str, target: int, count: Count, known: int | None = None
+) -> tuple[str, int, str, int, int] | None:
     try:
         value: Any = json.loads(text)
     except ValueError:
@@ -228,12 +256,13 @@ def truncate_json(text: str, target: int, count: Count) -> tuple[str, int, str, 
     if not isinstance(value, list | dict):
         return truncate_scalar(text, value, target, count)
     compact = dumps(value)
-    if count(compact) <= target:
-        return compact, count(compact), "json_compacted", len(compact), len(text)
+    compact_tokens = known if known is not None and compact == text else count(compact)
+    if compact_tokens <= target:
+        return compact, compact_tokens, "json_compacted", len(compact), len(text)
     fitter = Fitter(count)
     kind = "json_array" if isinstance(value, list) else "json_object"
     total = len(cast(list[Any], value))
-    fitted = fitter.fit(value, target)
+    fitted = fitter.fit_known_over(value, target)
     if fitted is None:
         if isinstance(value, list):
             fitted = (build_array(cast(list[Any], value), 0, None, False), 0)
@@ -255,8 +284,9 @@ def content_tokens(m: Msg, count: Count) -> int:
     return count(c) if isinstance(c, str) else count(dumps(c))
 
 
-def message_tokens(m: Msg, count: Count) -> int:
-    total = MESSAGE_OVERHEAD + count(m["role"]) + content_tokens(m, count)
+def message_tokens(m: Msg, count: Count, content: int | None = None) -> int:
+    body = content_tokens(m, count) if content is None else content
+    total = MESSAGE_OVERHEAD + count(m["role"]) + body
     if m.get("name") is not None:
         total += 1 + count(m["name"])
     if m.get("tool_call_id") is not None:
@@ -278,7 +308,9 @@ class Slot:
     message: Msg
     original_content: Any
     original_tokens: int
+    original_content_tokens: int
     tokens: int
+    content_tokens: int
     pinned: bool
 
 
@@ -327,8 +359,9 @@ def fit(
             or (policy.pin_last_user and idx == last_user)
             or idx in policy.pin
         )
-        t = message_tokens(m, count)
-        slots.append(Slot(idx, group_of[idx], m, m.get("content"), t, t, pinned))
+        ct = content_tokens(m, count)
+        t = message_tokens(m, count, ct)
+        slots.append(Slot(idx, group_of[idx], m, m.get("content"), t, ct, t, ct, pinned))
     state = {"total": REPLY_OVERHEAD + sum(s.tokens for s in slots), "next_group": g + 1}
     tokens_before = state["total"]
     truncations: dict[int, dict[str, Any]] = {}
@@ -342,16 +375,18 @@ def fit(
 
     def cut(s: Slot, target: int, reason: str) -> None:
         text: str = s.original_content
-        j = truncate_json(text, target, count)
+        known = s.original_content_tokens
+        j = truncate_json(text, target, count, known)
         if j is not None:
             content, tokens, kind, kept, total = j
         else:
-            content, tokens, kept, total = truncate_text(text, target, count)
+            content, tokens, kept, total = truncate_text(text, target, count, known)
             kind = "text"
-        if tokens >= content_tokens(s.message, count):
+        if tokens >= s.content_tokens:
             return
         s.message = {**s.message, "content": content}
-        new = message_tokens(s.message, count)
+        s.content_tokens = tokens
+        new = message_tokens(s.message, count, tokens)
         state["total"] += new - s.tokens
         s.tokens = new
         if isinstance(s.origin, int):
@@ -379,7 +414,7 @@ def fit(
     if policy.tool_result_max_tokens is not None:
         cap = policy.tool_result_max_tokens
         for s in slots:
-            if cuttable(s) and content_tokens(s.message, count) > cap:
+            if cuttable(s) and s.content_tokens > cap:
                 cut(s, cap, f"tool result over the {cap}-token cap")
 
     for strategy in policy.strategies:
@@ -391,7 +426,7 @@ def fit(
                     break
                 if not cuttable(s):
                     continue
-                current = content_tokens(s.message, count)
+                current = s.content_tokens
                 target = max(current - excess(), policy.min_tool_result_tokens)
                 if target < current:
                     reason = f"over budget by {excess()} tokens; oldest tool results are cut first"
@@ -417,7 +452,8 @@ def fit(
             text = summarize([s.message for s in taken], limit)
             text = truncate_text(text, limit, count)[0]
             message = {"role": role, "content": text}
-            tokens = message_tokens(message, count)
+            st = content_tokens(message, count)
+            tokens = message_tokens(message, count, st)
             if tokens >= freed:
                 continue
             cov = [c for s in taken for c in covered(s)]
@@ -427,9 +463,8 @@ def fit(
             slots[:] = [s for s in slots if s.group not in chosen]
             for idx in indices:
                 truncations.pop(idx, None)
-            slots.insert(
-                position, Slot(cov, state["next_group"], message, text, tokens, tokens, False)
-            )
+            slot = Slot(cov, state["next_group"], message, text, tokens, st, tokens, st, False)
+            slots.insert(position, slot)
             state["next_group"] += 1
             state["total"] += tokens - freed
             changes.append({

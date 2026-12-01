@@ -72,7 +72,12 @@ impl Message {
 
     /// Tokens this message costs, overhead included.
     pub fn tokens(&self, counter: &dyn TokenCounter) -> usize {
-        let mut total = MESSAGE_OVERHEAD + counter.count(&self.role) + self.content_tokens(counter);
+        self.tokens_with_content(self.content_tokens(counter), counter)
+    }
+
+    /// [`Self::tokens`] when the content's tokens are already known.
+    pub fn tokens_with_content(&self, content_tokens: usize, counter: &dyn TokenCounter) -> usize {
+        let mut total = MESSAGE_OVERHEAD + counter.count(&self.role) + content_tokens;
         if let Some(name) = &self.name {
             total += 1 + counter.count(name);
         }
@@ -150,7 +155,10 @@ mod tests {
         let msg: Message = serde_json::from_value(input).unwrap();
         assert!(msg.pinned);
         let out = serde_json::to_value(&msg).unwrap();
-        assert_eq!(out, json!({"role": "user", "content": "hi", "cache_control": {"type": "ephemeral"}, "n": 12345678901234567890u64, "f": 0.5}));
+        assert_eq!(
+            out,
+            json!({"role": "user", "content": "hi", "cache_control": {"type": "ephemeral"}, "n": 12345678901234567890u64, "f": 0.5})
+        );
         let text = r#"{"role":"user","content":"hi","seed":123456789012345678901234567890}"#;
         let msg: Message = serde_json::from_str(text).unwrap();
         assert_eq!(serde_json::to_string(&msg).unwrap(), text);

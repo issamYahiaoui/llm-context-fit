@@ -12,8 +12,8 @@ use crate::adapters::counter_by_name;
 use crate::domain::message::{Message, REPLY_OVERHEAD, groups};
 use crate::domain::policy::{Policy, Strategy};
 use crate::domain::report::{Change, Report};
-use crate::domain::truncate_json::truncate_json;
-use crate::domain::truncate_text::truncate_text;
+use crate::domain::truncate_json::truncate_json_counted;
+use crate::domain::truncate_text::{truncate_text, truncate_text_counted};
 use crate::error::FitError;
 use crate::ports::{Summarizer, TokenCounter};
 
@@ -110,7 +110,10 @@ struct Slot {
     message: Message,
     original_content: Value,
     original_tokens: usize,
+    /// Tokens of the original content alone, counted once.
+    original_content_tokens: usize,
     tokens: usize,
+    content_tokens: usize,
     pinned: bool,
 }
 
@@ -145,13 +148,16 @@ impl<'a> Run<'a> {
                     || (policy.pin_system && matches!(message.role.as_str(), "system" | "developer"))
                     || (policy.pin_last_user && Some(i) == last_user)
                     || policy.pin.contains(&i);
-                let tokens = message.tokens(counter);
+                let content_tokens = message.content_tokens(counter);
+                let tokens = message.tokens_with_content(content_tokens, counter);
                 Slot {
                     origin: Origin::Input(i),
                     group: group_of[i],
                     original_content: message.content.clone(),
                     original_tokens: tokens,
+                    original_content_tokens: content_tokens,
                     tokens,
+                    content_tokens,
                     pinned,
                     message,
                 }
@@ -187,7 +193,7 @@ impl<'a> Run<'a> {
     fn cap_tool_results(&mut self, cap: usize) {
         for i in 0..self.slots.len() {
             let slot = &self.slots[i];
-            if Self::is_cuttable_tool_result(slot) && slot.message.content_tokens(self.counter) > cap {
+            if Self::is_cuttable_tool_result(slot) && slot.content_tokens > cap {
                 self.cut(i, cap, format!("tool result over the {cap}-token cap"));
             }
         }
@@ -202,7 +208,7 @@ impl<'a> Run<'a> {
             if !Self::is_cuttable_tool_result(&self.slots[i]) {
                 continue;
             }
-            let current = self.slots[i].message.content_tokens(self.counter);
+            let current = self.slots[i].content_tokens;
             let target = current.saturating_sub(self.excess()).max(floor);
             if target < current {
                 let reason = format!("over budget by {} tokens; oldest tool results are cut first", self.excess());
@@ -216,12 +222,15 @@ impl<'a> Run<'a> {
         let counter = self.counter;
         let slot = &mut self.slots[i];
         let Some(text) = slot.original_content.as_str() else { return };
-        let t = truncate_json(text, target, counter).unwrap_or_else(|| truncate_text(text, target, counter));
-        if t.tokens >= slot.message.content_tokens(counter) {
+        let known = Some(slot.original_content_tokens);
+        let t = truncate_json_counted(text, known, target, counter)
+            .unwrap_or_else(|| truncate_text_counted(text, known, target, counter));
+        if t.tokens >= slot.content_tokens {
             return;
         }
         slot.message.content = Value::String(t.content);
-        let tokens = slot.message.tokens(counter);
+        slot.content_tokens = t.tokens;
+        let tokens = slot.message.tokens_with_content(t.tokens, counter);
         self.total = self.total - slot.tokens + tokens;
         slot.tokens = tokens;
         if let Origin::Input(index) = slot.origin {
@@ -280,7 +289,8 @@ impl<'a> Run<'a> {
         let text = summarizer.summarize(&inputs, limit).map_err(FitError::SummarizerFailed)?;
         let text = truncate_text(&text, limit, self.counter).content;
         let message = Message::new(role, text);
-        let tokens = message.tokens(self.counter);
+        let content_tokens = message.content_tokens(self.counter);
+        let tokens = message.tokens_with_content(content_tokens, self.counter);
         if tokens >= freed {
             return Ok(());
         }
@@ -298,7 +308,9 @@ impl<'a> Run<'a> {
             group: self.next_group,
             original_content: message.content.clone(),
             original_tokens: tokens,
+            original_content_tokens: content_tokens,
             tokens,
+            content_tokens,
             pinned: false,
             message,
         };
