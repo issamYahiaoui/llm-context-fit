@@ -1,9 +1,145 @@
+<p align="center">
+  <img src="assets/banner-light.svg#gh-light-mode-only" alt="Tailor: fit a conversation into a token budget without breaking it" width="100%">
+  <img src="assets/banner-dark.svg#gh-dark-mode-only" alt="Tailor: fit a conversation into a token budget without breaking it" width="100%">
+</p>
+
 # ✂️ Tailor
 
 Fit a conversation into a token budget without breaking it: tool results are cut by whole records, stay valid JSON, and say how much was removed.
 
+[![CI](https://github.com/issamYahiaoui/llm-context-fit/actions/workflows/ci.yml/badge.svg)](https://github.com/issamYahiaoui/llm-context-fit/actions/workflows/ci.yml)
+![Rust · Python 3.12+ · Node 22](https://img.shields.io/badge/Rust%20%C2%B7%20Python%203.12%2B%20%C2%B7%20Node%2022-555)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+<img src="assets/demo.gif" alt="Terminal: tailor fits a 20,573-token agent session into 12,000 tokens. The 120-item search result keeps 34 items, and jq shows it still parses and ends with '[truncated: 86 of 120 items omitted]'." width="100%">
+
+If the GIF does not play, here is the [last frame](assets/demo.png).
+**Walkthrough (88 s, captioned):** [docs/walkthrough.mp4](docs/walkthrough.mp4).
+**Live site:** deployed to Cloudflare Workers by CI on every release; the URL is in the latest release notes.
+
+## Quickstart
+
+```sh
+git clone https://github.com/issamYahiaoui/llm-context-fit && cd llm-context-fit
+docker compose up    # or: cargo run --release -p tailor-cli -- examples/agent-session.json --budget 12000
+```
+
+From code, the same core:
+
+```python
+from llm_context_fit import fit, Policy          # make python
+
+result = fit(messages, budget=8000, policy=Policy(tool_result_max_tokens=1500))
+result.messages        # fitted OpenAI-style messages, unknown fields kept
+result.report.changes  # Truncated / Summarized / Dropped, each with a reason
+```
+
+```ts
+import { fit } from "llm-context-fit"; // make node
+
+const { messages, report } = fit(conversation, 8000, { tool_result_max_tokens: 1500 });
+```
+
+## Headline number
+
+<!-- HEADLINE:START -->
+<!-- HEADLINE:END -->
+
+## By the numbers
+
+<!-- STATS:START -->
+<!-- STATS:END -->
+
+## How it works
+
+```mermaid
+flowchart LR
+  IN[messages + budget + policy] --> PIN[pin: system, last user, explicit]
+  PIN --> CAP[cap each tool result<br/>if tool_result_max_tokens]
+  CAP --> FITS{fits?}
+  FITS -- no --> S1[cut tool results<br/>oldest first, structurally]
+  S1 --> S2[summarise oldest run<br/>via your callback]
+  S2 --> S3[drop oldest groups<br/>tool calls with their results]
+  S3 --> FITS
+  FITS -- yes --> OUT[messages + report]
+  S3 -. pinned alone over budget .-> ERR[budget_unreachable]
+```
+
+- **Structural truncation.** A JSON array keeps a prefix of whole elements and ends with
+  `"[truncated: 86 of 120 items omitted]"`. An object keeps whole fields and gains
+  `"_truncated": "3 of 7 fields omitted"`. The element at the cut can itself be cut the same
+  way. Plain text is cut at a sentence end, then a word, then a character.
+- **Groups.** An assistant message with `tool_calls` and its `tool` results are kept or
+  dropped together, so the provider never sees an orphaned call or result.
+- **Counting.** `o200k` and `cl100k` give exact tiktoken counts; `chars` estimates one token
+  per four characters. Per-message overhead follows OpenAI's formula (3 per message, 3 per
+  reply).
+- **The report** lists every truncation, summary and drop with the input index, tokens before
+  and after, what was kept out of how many, and the reason.
+
+| Policy field | Default | Meaning |
+|---|---|---|
+| `pin_system` | `true` | Never touch `system` or `developer` messages |
+| `pin_last_user` | `true` | Never touch the last `user` message |
+| `pin` | `[]` | More indices to pin (or set `"pinned": true` on a message) |
+| `tool_result_max_tokens` | none | Cut every tool result to this, even under budget |
+| `min_tool_result_tokens` | `32` | Below this, drop instead of cut |
+| `summary_max_tokens` | `256` | Size limit passed to your summariser |
+| `summary_role` | `system` | Role of the summary message |
+| `strategies` | `truncate_tool_results`, `summarize`, `drop_oldest` | Which to run, in order |
+
+## Design decisions and tradeoffs
+
+- **One Rust core, JSON at the boundary** ([ADR 1](docs/adr/0001-rust-core-with-json-boundary.md)).
+  Python and Node call the same function; unknown message fields, key order and number
+  literals survive exactly. The cost is a JSON round trip, which is about as long as the fit
+  itself when called from Python.
+- **Cut whole records, oldest first** ([ADR 2](docs/adr/0002-structural-truncation-and-strategy-order.md)).
+  Older tool results are cut before newer ones, which can leave an old result as a stub. The
+  report shows exactly that.
+- **Exact counts behind a port** ([ADR 3](docs/adr/0003-token-counting-port.md)). `bpe-openai`
+  gives tiktoken's counts about twice as fast as `tiktoken-rs`; a differential test keeps them
+  equal.
+- **Measured, like for like** ([ADR 4](docs/adr/0004-benchmark-method.md)). The pure-Python
+  baseline is the same algorithm, verified to give the same output.
+- **No telemetry** ([ADR 5](docs/adr/0005-releases-deploy-and-telemetry-scope.md)). Tailor
+  makes no calls of its own; your summariser is traced by your SDK.
+
+## Compared with
+
+- [LangChain](https://github.com/langchain-ai/langchain)'s `trim_messages` (in `langchain_core.messages`) drops
+  whole messages from the start or end to fit a token count. It does not cut inside a tool
+  result, so one large result forces a drop. Tailor cuts inside it first and reports what it
+  removed. If you already use LangChain and only need message-level trimming, use that.
+- [LLMLingua](https://github.com/microsoft/LLMLingua) compresses prompts with a small model.
+  It can keep more meaning per token, but needs a model at runtime and does not guarantee
+  valid JSON. Tailor is deterministic and has no model.
+- Slicing a string to N characters is what most agents do. It is one line, and it breaks
+  JSON, which is the bug this project exists for.
+
+## When not to use this
+
+- You need the meaning of everything kept: Tailor cuts and drops; it does not compress
+  semantically.
+- Your provider is not OpenAI: counts for Anthropic or Gemini models are approximate. Keep a
+  margin, or use the `chars` estimate.
+- Your messages use content-part arrays or provider-specific tool blocks (Anthropic
+  `tool_result` parts): those are kept or dropped whole, never cut.
+- Your budget is so tight that the system prompt and the last question do not fit: `fit`
+  raises `budget_unreachable` instead of touching pinned messages.
+
 > [!NOTE]
-> Under construction. See `SPEC.md` for what is being built and `ROADMAP.md` for progress.
+> Results stay valid JSON, but a cut array ends with a string note. A consumer that expects
+> every element to have the same type should handle that last element.
+
+## Roadmap
+
+v1 milestones are in [ROADMAP.md](ROADMAP.md); what comes next, ranked, is in
+[BACKLOG.md](BACKLOG.md). Changes per release: [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
 
 <!-- SERIES:START -->
 ## Part of a series
