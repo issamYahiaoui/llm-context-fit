@@ -12,3 +12,4 @@ dist/
 /site/dist/
 coverage/
 *.profraw
+.vitest/
