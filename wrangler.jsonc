@@ -1,0 +1,11 @@
+// Static site on Cloudflare Workers (assets only, no Worker script).
+// Deployed by .github/workflows/release.yml after each release; never from a laptop.
+{
+  "name": "llm-context-fit",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./site/dist",
+    "not_found_handling": "404-page"
+  }
+}
