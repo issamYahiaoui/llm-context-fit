@@ -57,4 +57,31 @@ describe("guarantees through the Node binding", () => {
       { numRuns: 200 },
     );
   });
+
+  it("holds the same guarantees with the evenly shared cut", () => {
+    fc.assert(
+      fc.property(conversation, fc.double({ min: 0, max: 1.1, noNaN: true }), (messages, share) => {
+        const total = fit(messages, 1e9, {}, { counter: "chars" }).report.tokens_before;
+        const budget = Math.floor(total * share);
+        let result;
+        try {
+          result = fit(
+            messages,
+            budget,
+            { strategies: ["truncate_tool_results_evenly", "drop_oldest"] },
+            { counter: "chars" },
+          );
+        } catch (err) {
+          expect((err as TailorError).kind).toBe("budget_unreachable");
+          return;
+        }
+        expect(result.report.tokens_after).toBeLessThanOrEqual(budget);
+        expect(result.messages[0]).toEqual(messages[0]);
+        for (const m of result.messages.filter((x) => x.role === "tool")) {
+          expect(() => JSON.parse(m.content as string) as unknown).not.toThrow();
+        }
+      }),
+      { numRuns: 200 },
+    );
+  });
 });

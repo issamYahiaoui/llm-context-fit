@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 pub enum Strategy {
     /// Cut tool results structurally, oldest first, down to `min_tool_result_tokens`.
     TruncateToolResults,
+    /// Cut every tool result by the same share of its size, so no single result becomes a
+    /// stub while others stay whole. Never below `min_tool_result_tokens`.
+    TruncateToolResultsEvenly,
     /// Replace the oldest run of unpinned messages with one summary (needs a summariser).
     Summarize,
     /// Drop the oldest unpinned messages, keeping tool calls with their results.
@@ -61,6 +64,12 @@ mod tests {
         assert_eq!(p.strategies, vec![Strategy::DropOldest]);
         assert_eq!(p.pin, vec![2]);
         assert!(p.pin_system);
+    }
+
+    #[test]
+    fn evenly_strategy_has_a_snake_case_name() {
+        let p: Policy = serde_json::from_str(r#"{"strategies": ["truncate_tool_results_evenly"]}"#).unwrap();
+        assert_eq!(p.strategies, vec![Strategy::TruncateToolResultsEvenly]);
     }
 
     #[test]

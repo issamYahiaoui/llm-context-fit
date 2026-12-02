@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::adapters::counter_by_name;
 use crate::domain::message::{Message, REPLY_OVERHEAD, groups};
 use crate::domain::policy::{Policy, Strategy};
 use crate::domain::report::{Change, Report};
+use crate::domain::share::even_targets;
 use crate::domain::truncate_json::truncate_json_counted;
 use crate::domain::truncate_text::{truncate_text, truncate_text_counted};
 use crate::error::FitError;
@@ -51,6 +51,7 @@ pub fn fit(
         }
         match strategy {
             Strategy::TruncateToolResults => run.truncate_tool_results(),
+            Strategy::TruncateToolResultsEvenly => run.truncate_tool_results_evenly(),
             Strategy::Summarize => {
                 if let Some(summarizer) = summarizer {
                     run.summarize(summarizer)?;
@@ -63,30 +64,6 @@ pub fn fit(
         return Err(FitError::BudgetUnreachable { budget, reached: run.total });
     }
     Ok(run.finish())
-}
-
-/// JSON in, JSON out: the entry point the Python and Node bindings share.
-/// Returns `(messages_json, report_json)`.
-pub fn fit_json(
-    messages_json: &str,
-    budget: usize,
-    policy_json: Option<&str>,
-    counter: &str,
-    summarizer: Option<&dyn Summarizer>,
-) -> Result<(String, String), FitError> {
-    let messages: Vec<Message> =
-        serde_json::from_str(messages_json).map_err(|e| FitError::InvalidInput(e.to_string()))?;
-    let policy: Policy = match policy_json {
-        Some(text) => serde_json::from_str(text).map_err(|e| FitError::InvalidPolicy(e.to_string()))?,
-        None => Policy::default(),
-    };
-    let counter = counter_by_name(counter)?;
-    let outcome = fit(messages, budget, &policy, counter.as_ref(), summarizer)?;
-    Ok((to_json(&outcome.messages), to_json(&outcome.report)))
-}
-
-fn to_json<T: serde::Serialize>(value: &T) -> String {
-    serde_json::to_string(value).expect("plain data always serialises")
 }
 
 /// An input message, as the report describes it.
@@ -213,6 +190,26 @@ impl<'a> Run<'a> {
             if target < current {
                 let reason = format!("over budget by {} tokens; oldest tool results are cut first", self.excess());
                 self.cut(i, target, reason);
+            }
+        }
+    }
+
+    /// Shares the cut across cuttable tool results by size (see [`even_targets`]). Results at
+    /// the floor stop shrinking; the rest of the excess is shared again, for a few rounds.
+    fn truncate_tool_results_evenly(&mut self) {
+        let floor = self.policy.min_tool_result_tokens;
+        for _ in 0..8 {
+            let excess = self.excess();
+            let before = self.total;
+            let cuttable: Vec<usize> =
+                (0..self.slots.len()).filter(|&i| Self::is_cuttable_tool_result(&self.slots[i])).collect();
+            let sizes: Vec<usize> = cuttable.iter().map(|&i| self.slots[i].content_tokens).collect();
+            let reason = format!("over budget by {excess} tokens; the cut is shared across tool results by size");
+            for (&i, target) in cuttable.iter().zip(even_targets(&sizes, excess, floor)) {
+                self.cut(i, target, reason.clone());
+            }
+            if self.fits() || self.total >= before {
+                return;
             }
         }
     }

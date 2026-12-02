@@ -1,0 +1,194 @@
+{
+  "name": "evenly_shared_cut",
+  "budget": 600,
+  "counter": "chars",
+  "policy": {
+    "strategies": [
+      "truncate_tool_results_evenly",
+      "drop_oldest"
+    ]
+  },
+  "summary": null,
+  "input": [
+    {
+      "role": "user",
+      "content": "Search three sources."
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c1",
+          "type": "function",
+          "function": {
+            "name": "search",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "c1",
+      "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"title\":\"Result 3\",\"url\":\"https://example.com/3\"},{\"id\":4,\"title\":\"Result 4\",\"url\":\"https://example.com/4\"},{\"id\":5,\"title\":\"Result 5\",\"url\":\"https://example.com/5\"},{\"id\":6,\"title\":\"Result 6\",\"url\":\"https://example.com/6\"},{\"id\":7,\"title\":\"Result 7\",\"url\":\"https://example.com/7\"},{\"id\":8,\"title\":\"Result 8\",\"url\":\"https://example.com/8\"},{\"id\":9,\"title\":\"Result 9\",\"url\":\"https://example.com/9\"}]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c2",
+          "type": "function",
+          "function": {
+            "name": "search",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "c2",
+      "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"title\":\"Result 3\",\"url\":\"https://example.com/3\"},{\"id\":4,\"title\":\"Result 4\",\"url\":\"https://example.com/4\"},{\"id\":5,\"title\":\"Result 5\",\"url\":\"https://example.com/5\"},{\"id\":6,\"title\":\"Result 6\",\"url\":\"https://example.com/6\"},{\"id\":7,\"title\":\"Result 7\",\"url\":\"https://example.com/7\"},{\"id\":8,\"title\":\"Result 8\",\"url\":\"https://example.com/8\"},{\"id\":9,\"title\":\"Result 9\",\"url\":\"https://example.com/9\"},{\"id\":10,\"title\":\"Result 10\",\"url\":\"https://example.com/10\"},{\"id\":11,\"title\":\"Result 11\",\"url\":\"https://example.com/11\"},{\"id\":12,\"title\":\"Result 12\",\"url\":\"https://example.com/12\"},{\"id\":13,\"title\":\"Result 13\",\"url\":\"https://example.com/13\"},{\"id\":14,\"title\":\"Result 14\",\"url\":\"https://example.com/14\"},{\"id\":15,\"title\":\"Result 15\",\"url\":\"https://example.com/15\"},{\"id\":16,\"title\":\"Result 16\",\"url\":\"https://example.com/16\"},{\"id\":17,\"title\":\"Result 17\",\"url\":\"https://example.com/17\"},{\"id\":18,\"title\":\"Result 18\",\"url\":\"https://example.com/18\"},{\"id\":19,\"title\":\"Result 19\",\"url\":\"https://example.com/19\"}]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c3",
+          "type": "function",
+          "function": {
+            "name": "search",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "c3",
+      "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"title\":\"Result 3\",\"url\":\"https://example.com/3\"},{\"id\":4,\"title\":\"Result 4\",\"url\":\"https://example.com/4\"},{\"id\":5,\"title\":\"Result 5\",\"url\":\"https://example.com/5\"},{\"id\":6,\"title\":\"Result 6\",\"url\":\"https://example.com/6\"},{\"id\":7,\"title\":\"Result 7\",\"url\":\"https://example.com/7\"},{\"id\":8,\"title\":\"Result 8\",\"url\":\"https://example.com/8\"},{\"id\":9,\"title\":\"Result 9\",\"url\":\"https://example.com/9\"},{\"id\":10,\"title\":\"Result 10\",\"url\":\"https://example.com/10\"},{\"id\":11,\"title\":\"Result 11\",\"url\":\"https://example.com/11\"},{\"id\":12,\"title\":\"Result 12\",\"url\":\"https://example.com/12\"},{\"id\":13,\"title\":\"Result 13\",\"url\":\"https://example.com/13\"},{\"id\":14,\"title\":\"Result 14\",\"url\":\"https://example.com/14\"},{\"id\":15,\"title\":\"Result 15\",\"url\":\"https://example.com/15\"},{\"id\":16,\"title\":\"Result 16\",\"url\":\"https://example.com/16\"},{\"id\":17,\"title\":\"Result 17\",\"url\":\"https://example.com/17\"},{\"id\":18,\"title\":\"Result 18\",\"url\":\"https://example.com/18\"},{\"id\":19,\"title\":\"Result 19\",\"url\":\"https://example.com/19\"},{\"id\":20,\"title\":\"Result 20\",\"url\":\"https://example.com/20\"},{\"id\":21,\"title\":\"Result 21\",\"url\":\"https://example.com/21\"},{\"id\":22,\"title\":\"Result 22\",\"url\":\"https://example.com/22\"},{\"id\":23,\"title\":\"Result 23\",\"url\":\"https://example.com/23\"},{\"id\":24,\"title\":\"Result 24\",\"url\":\"https://example.com/24\"},{\"id\":25,\"title\":\"Result 25\",\"url\":\"https://example.com/25\"},{\"id\":26,\"title\":\"Result 26\",\"url\":\"https://example.com/26\"},{\"id\":27,\"title\":\"Result 27\",\"url\":\"https://example.com/27\"},{\"id\":28,\"title\":\"Result 28\",\"url\":\"https://example.com/28\"},{\"id\":29,\"title\":\"Result 29\",\"url\":\"https://example.com/29\"},{\"id\":30,\"title\":\"Result 30\",\"url\":\"https://example.com/30\"},{\"id\":31,\"title\":\"Result 31\",\"url\":\"https://example.com/31\"},{\"id\":32,\"title\":\"Result 32\",\"url\":\"https://example.com/32\"},{\"id\":33,\"title\":\"Result 33\",\"url\":\"https://example.com/33\"},{\"id\":34,\"title\":\"Result 34\",\"url\":\"https://example.com/34\"},{\"id\":35,\"title\":\"Result 35\",\"url\":\"https://example.com/35\"},{\"id\":36,\"title\":\"Result 36\",\"url\":\"https://example.com/36\"},{\"id\":37,\"title\":\"Result 37\",\"url\":\"https://example.com/37\"},{\"id\":38,\"title\":\"Result 38\",\"url\":\"https://example.com/38\"},{\"id\":39,\"title\":\"Result 39\",\"url\":\"https://example.com/39\"}]"
+    },
+    {
+      "role": "user",
+      "content": "Compare them."
+    }
+  ],
+  "expected": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Search three sources."
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "c1",
+            "type": "function",
+            "function": {
+              "name": "search",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"_truncated\":\"2 of 3 fields omitted\"},\"[truncated: 6 of 10 items omitted]\"]",
+        "tool_call_id": "c1"
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "c2",
+            "type": "function",
+            "function": {
+              "name": "search",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"title\":\"Result 3\",\"url\":\"https://example.com/3\"},{\"id\":4,\"title\":\"Result 4\",\"url\":\"https://example.com/4\"},{\"id\":5,\"title\":\"Result 5\",\"url\":\"https://example.com/5\"},{\"id\":6,\"title\":\"Result 6\",\"url\":\"https://example.com/6\"},{\"id\":7,\"title\":\"Result 7\",\"url\":\"https://example.com/7\"},{\"_truncated\":\"3 of 3 fields omitted\"},\"[truncated: 11 of 20 items omitted]\"]",
+        "tool_call_id": "c2"
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "c3",
+            "type": "function",
+            "function": {
+              "name": "search",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"title\":\"Result 3\",\"url\":\"https://example.com/3\"},{\"id\":4,\"title\":\"Result 4\",\"url\":\"https://example.com/4\"},{\"id\":5,\"title\":\"Result 5\",\"url\":\"https://example.com/5\"},{\"id\":6,\"title\":\"Result 6\",\"url\":\"https://example.com/6\"},{\"id\":7,\"title\":\"Result 7\",\"url\":\"https://example.com/7\"},{\"id\":8,\"title\":\"Result 8\",\"url\":\"https://example.com/8\"},{\"id\":9,\"title\":\"Result 9\",\"url\":\"https://example.com/9\"},{\"id\":10,\"title\":\"Result 10\",\"url\":\"https://example.com/10\"},{\"id\":11,\"title\":\"Result 11\",\"url\":\"https://example.com/11\"},{\"id\":12,\"title\":\"Result 12\",\"url\":\"https://example.com/12\"},{\"id\":13,\"title\":\"Result 13\",\"url\":\"https://example.com/13\"},{\"id\":14,\"title\":\"Result 14\",\"url\":\"https://example.com/14\"},{\"id\":15,\"title\":\"Result 15\",\"url\":\"https://example.com/15\"},{\"id\":16,\"title\":\"Result 16\",\"url\":\"https://example.com/16\"},{\"id\":17,\"title\":\"Result 17\",\"url\":\"https://example.com/17\"},\"[truncated: 22 of 40 items omitted]\"]",
+        "tool_call_id": "c3"
+      },
+      {
+        "role": "user",
+        "content": "Compare them."
+      }
+    ],
+    "report": {
+      "budget": 600,
+      "counter": "chars",
+      "tokens_before": 1161,
+      "tokens_after": 592,
+      "messages_before": 8,
+      "messages_after": 8,
+      "changes": [
+        {
+          "action": "truncated",
+          "index": 2,
+          "role": "tool",
+          "kind": "json_array",
+          "kept": 4,
+          "total": 10,
+          "unit": "items",
+          "tokens_before": 151,
+          "tokens_after": 70,
+          "reason": "over budget by 561 tokens; the cut is shared across tool results by size"
+        },
+        {
+          "action": "truncated",
+          "index": 4,
+          "role": "tool",
+          "kind": "json_array",
+          "kept": 9,
+          "total": 20,
+          "unit": "items",
+          "tokens_before": 303,
+          "tokens_after": 141,
+          "reason": "over budget by 561 tokens; the cut is shared across tool results by size"
+        },
+        {
+          "action": "truncated",
+          "index": 6,
+          "role": "tool",
+          "kind": "json_array",
+          "kept": 18,
+          "total": 40,
+          "unit": "items",
+          "tokens_before": 608,
+          "tokens_after": 282,
+          "reason": "over budget by 561 tokens; the cut is shared across tool results by size"
+        }
+      ]
+    }
+  }
+}

@@ -3,6 +3,7 @@
 pub mod message;
 pub mod policy;
 pub mod report;
+pub mod share;
 pub mod truncate_json;
 pub mod truncate_text;
 

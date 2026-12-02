@@ -115,6 +115,8 @@ fn policies() -> impl proptest::strategy::Strategy<Value = Policy> {
             vec![Step::DropOldest],
             vec![Step::Summarize, Step::TruncateToolResults, Step::DropOldest],
             vec![Step::TruncateToolResults, Step::DropOldest],
+            vec![Step::TruncateToolResultsEvenly, Step::Summarize, Step::DropOldest],
+            vec![Step::TruncateToolResultsEvenly, Step::DropOldest],
         ]),
     )
         .prop_map(|(cap, floor, summary, strategies)| Policy {
