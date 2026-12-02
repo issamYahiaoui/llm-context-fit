@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.1.0...v0.2.0) (2026-12-02)
+
+### Features
+
+* truncate_tool_results_evenly shares the cut across tool results by size ([35e2965](https://github.com/issamYahiaoui/llm-context-fit/commit/35e2965536d69bde5c0d416ad3ce7286f3875f4e))
+
 ## [0.1.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.0.0...v0.1.0) (2026-12-01)
 
 ### Features
