@@ -15,7 +15,8 @@ pub mod ports;
 pub use adapters::{CharEstimate, counter_by_name};
 #[cfg(feature = "tiktoken")]
 pub use adapters::{Encoding, Tiktoken};
-pub use application::fit::{FitOutcome, fit, fit_json};
+pub use application::fit::{FitOutcome, fit};
+pub use application::fit_json::fit_json;
 pub use domain::message::Message;
 pub use domain::policy::{Policy, Strategy};
 pub use domain::report::{Change, Report, TruncationKind};
