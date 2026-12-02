@@ -32,7 +32,11 @@ error instead of data. Dropping an assistant message that calls a tool without i
 ## Consequences
 
 - Oldest-first cutting can shrink an old result to a stub while a newer one stays whole. That
-  is deliberate (recent context is usually worth more) and visible in the report. A
-  proportional strategy is in the backlog.
+  is deliberate (recent context is usually worth more) and visible in the report.
+- `truncate_tool_results_evenly` is the alternative: every cuttable tool result gets the
+  token target `size × (shrinkable − excess) / shrinkable`, rounded down, never below
+  `min_tool_result_tokens`, so each keeps the same fraction of itself. Results that reach the
+  floor stop shrinking and the remaining excess is shared again among the others, for at most
+  eight rounds. Cuts are still whole records, so a result can land a little under its target.
 - If pinned messages alone exceed the budget, `fit` fails with `budget_unreachable` rather
   than touch them.

@@ -105,6 +105,11 @@ flowchart LR
 | `summary_role` | `system` | Role of the summary message |
 | `strategies` | `truncate_tool_results`, `summarize`, `drop_oldest` | Which to run, in order |
 
+Strategies: `truncate_tool_results` cuts the oldest tool results first;
+`truncate_tool_results_evenly` cuts every tool result by the same share of its size, so no
+old result becomes a stub while newer ones stay whole; `summarize` replaces the oldest
+unpinned run through your callback; `drop_oldest` removes the oldest unpinned groups.
+
 ## Design decisions and tradeoffs
 
 - **One Rust core, JSON at the boundary** ([ADR 1](docs/adr/0001-rust-core-with-json-boundary.md)).
@@ -112,8 +117,9 @@ flowchart LR
   literals survive exactly. The cost is a JSON round trip, which is about as long as the fit
   itself when called from Python.
 - **Cut whole records, oldest first** ([ADR 2](docs/adr/0002-structural-truncation-and-strategy-order.md)).
-  Older tool results are cut before newer ones, which can leave an old result as a stub. The
-  report shows exactly that.
+  By default older tool results are cut before newer ones, which can leave an old result as a
+  stub; the report shows exactly that. `truncate_tool_results_evenly` shares the cut by size
+  instead.
 - **Exact counts behind a port** ([ADR 3](docs/adr/0003-token-counting-port.md)). `bpe-openai`
   gives tiktoken's counts about twice as fast as `tiktoken-rs`; a differential test keeps them
   equal.

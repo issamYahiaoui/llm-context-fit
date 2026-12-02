@@ -3,7 +3,7 @@
 Ranked; the top unchecked item is next. One item per session, delivered with tests and docs,
 then ticked. New ideas go at the bottom.
 
-- [ ] **Proportional tool-result truncation strategy.** Oldest-first cutting can turn an old
+- [x] **Proportional tool-result truncation strategy.** Oldest-first cutting can turn an old
   result into a stub while newer ones stay whole; a `truncate_tool_results_evenly` strategy
   shares the cut across results by size.
   *Check:* a new strategy variant in Rust, Python and Node; a shared vector where three
