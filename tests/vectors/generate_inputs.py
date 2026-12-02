@@ -128,6 +128,21 @@ VECTORS: list[dict[str, Any]] = [
             tool("c1", json.dumps("The note is long. " * 30)),
         ],
     },
+    {
+        "name": "evenly_shared_cut",
+        "budget": 600,
+        "policy": {"strategies": ["truncate_tool_results_evenly", "drop_oldest"]},
+        "input": [
+            {"role": "user", "content": "Search three sources."},
+            call("c1"),
+            tool("c1", ROWS[:10]),
+            call("c2"),
+            tool("c2", ROWS[:20]),
+            call("c3"),
+            tool("c3", ROWS[:40]),
+            {"role": "user", "content": "Compare them."},
+        ],
+    },
     {"name": "o200k_json_array", "budget": 700, "counter": "o200k", "input": BASE},
     {
         "name": "unicode_text",

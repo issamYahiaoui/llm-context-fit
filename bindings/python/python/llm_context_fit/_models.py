@@ -12,6 +12,7 @@ class Strategy(StrEnum):
     """One way of reducing a conversation, applied in the order the policy lists them."""
 
     TRUNCATE_TOOL_RESULTS = "truncate_tool_results"
+    TRUNCATE_TOOL_RESULTS_EVENLY = "truncate_tool_results_evenly"
     SUMMARIZE = "summarize"
     DROP_OLDEST = "drop_oldest"
 

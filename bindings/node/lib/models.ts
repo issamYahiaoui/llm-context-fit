@@ -5,7 +5,12 @@ export const CounterSchema = z.enum(["o200k", "cl100k", "chars"]);
 export type Counter = z.infer<typeof CounterSchema>;
 
 /** One way of reducing a conversation, applied in the order the policy lists them. */
-export const StrategySchema = z.enum(["truncate_tool_results", "summarize", "drop_oldest"]);
+export const StrategySchema = z.enum([
+  "truncate_tool_results",
+  "truncate_tool_results_evenly",
+  "summarize",
+  "drop_oldest",
+]);
 export type Strategy = z.infer<typeof StrategySchema>;
 
 const count = z.int().nonnegative();

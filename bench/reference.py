@@ -314,6 +314,14 @@ class Slot:
     pinned: bool
 
 
+def even_targets(sizes: list[int], excess: int, floor: int) -> list[int]:
+    shrinkable = sum(s for s in sizes if s > floor)
+    if shrinkable == 0:
+        return list(sizes)
+    keep = max(shrinkable - excess, 0)
+    return [size if size <= floor else max(size * keep // shrinkable, floor) for size in sizes]
+
+
 @dataclass
 class Policy:
     pin_system: bool = True
@@ -431,6 +439,22 @@ def fit(
                 if target < current:
                     reason = f"over budget by {excess()} tokens; oldest tool results are cut first"
                     cut(s, target, reason)
+        elif strategy == "truncate_tool_results_evenly":
+            floor = policy.min_tool_result_tokens
+            for _ in range(8):
+                over, before = excess(), state["total"]
+                pieces = [s for s in slots if cuttable(s)]
+                reason = (
+                    f"over budget by {over} tokens; the cut is shared across tool results by size"
+                )
+                for s, target in zip(
+                    pieces,
+                    even_targets([s.content_tokens for s in pieces], over, floor),
+                    strict=True,
+                ):
+                    cut(s, target, reason)
+                if state["total"] <= budget or state["total"] >= before:
+                    break
         elif strategy == "summarize" and summarize is not None:
             limit = policy.summary_max_tokens
             role = policy.summary_role

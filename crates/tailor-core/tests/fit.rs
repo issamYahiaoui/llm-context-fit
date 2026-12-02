@@ -159,3 +159,80 @@ fn json_entry_point_round_trips() {
     assert!(matches!(fit_json("{", 1, None, "chars", None), Err(FitError::InvalidInput(_))));
     assert!(matches!(fit_json("[]", 1, None, "nope", None), Err(FitError::UnknownCounter(_))));
 }
+
+fn three_results() -> Vec<Message> {
+    msgs(json!([
+        {"role": "user", "content": "Search three sources."},
+        {"role": "assistant", "content": null, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "a", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "c1", "content": rows(15)},
+        {"role": "assistant", "content": null, "tool_calls": [{"id": "c2", "type": "function", "function": {"name": "b", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "c2", "content": rows(30)},
+        {"role": "assistant", "content": null, "tool_calls": [{"id": "c3", "type": "function", "function": {"name": "c", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "c3", "content": rows(60)},
+        {"role": "user", "content": "Compare them."}
+    ]))
+}
+
+/// Fraction of its content tokens each cut tool result kept, in message order.
+fn kept_shares(input: &[Message], output: &[Message]) -> Vec<f64> {
+    input
+        .iter()
+        .zip(output)
+        .filter(|(m, _)| m.is_tool_result())
+        .map(|(before, after)| after.content_tokens(&CharEstimate) as f64 / before.content_tokens(&CharEstimate) as f64)
+        .collect()
+}
+
+#[test]
+fn evenly_cuts_every_tool_result_to_the_same_share() {
+    let input = three_results();
+    let budget = conversation_tokens(&input, &CharEstimate) / 2;
+    let policy = Policy { strategies: vec![Strategy::TruncateToolResultsEvenly], ..Policy::default() };
+    let out = fit(input.clone(), budget, &policy, &CharEstimate, None).unwrap();
+    assert_eq!(out.messages.len(), input.len());
+    let shares = kept_shares(&input, &out.messages);
+    let (lo, hi) = shares.iter().fold((f64::MAX, 0.0f64), |(lo, hi), &s| (lo.min(s), hi.max(s)));
+    assert!(hi < 1.0, "every result is cut: {shares:?}");
+    assert!(hi - lo <= 0.1, "shares differ by more than 10%: {shares:?}");
+}
+
+#[test]
+fn oldest_first_leaves_newer_results_whole_where_evenly_does_not() {
+    let input = three_results();
+    let budget = conversation_tokens(&input, &CharEstimate) * 3 / 4;
+    let oldest = fit(input.clone(), budget, &Policy::default(), &CharEstimate, None).unwrap();
+    assert_eq!(kept_shares(&input, &oldest.messages).last(), Some(&1.0));
+    let policy = Policy { strategies: vec![Strategy::TruncateToolResultsEvenly], ..Policy::default() };
+    let evenly = fit(input.clone(), budget, &policy, &CharEstimate, None).unwrap();
+    assert!(kept_shares(&input, &evenly.messages).iter().all(|&s| s < 1.0));
+}
+
+#[test]
+fn evenly_shares_what_is_left_once_small_results_reach_the_floor() {
+    let input = three_results();
+    let budget = conversation_tokens(&input, &CharEstimate) * 2 / 5;
+    let floor = 150;
+    let policy = Policy {
+        strategies: vec![Strategy::TruncateToolResultsEvenly],
+        min_tool_result_tokens: floor,
+        ..Policy::default()
+    };
+    let out = fit(input.clone(), budget, &policy, &CharEstimate, None).unwrap();
+    assert!(conversation_tokens(&out.messages, &CharEstimate) <= budget);
+    let shares = kept_shares(&input, &out.messages);
+    let smallest = out.messages[2].content_tokens(&CharEstimate);
+    assert!(smallest <= floor && smallest >= floor * 3 / 4, "smallest held near the floor: {smallest}");
+    assert!(shares[0] > shares[2], "larger results gave up more once the floor bound: {shares:?}");
+}
+
+#[test]
+fn shared_vector_cuts_three_results_to_the_same_share() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/vectors/evenly_shared_cut.json");
+    let vector: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let changes = vector["expected"]["report"]["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 3);
+    let shares: Vec<f64> =
+        changes.iter().map(|c| c["tokens_after"].as_f64().unwrap() / c["tokens_before"].as_f64().unwrap()).collect();
+    let mean = shares.iter().sum::<f64>() / 3.0;
+    assert!(shares.iter().all(|s| (s - mean).abs() <= 0.1 * mean), "{shares:?}");
+}

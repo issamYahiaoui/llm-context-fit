@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::domain::message::{Message, REPLY_OVERHEAD, groups};
 use crate::domain::policy::{Policy, Strategy};
 use crate::domain::report::{Change, Report};
+use crate::domain::share::even_targets;
 use crate::domain::truncate_json::truncate_json_counted;
 use crate::domain::truncate_text::{truncate_text, truncate_text_counted};
 use crate::error::FitError;
@@ -50,6 +51,7 @@ pub fn fit(
         }
         match strategy {
             Strategy::TruncateToolResults => run.truncate_tool_results(),
+            Strategy::TruncateToolResultsEvenly => run.truncate_tool_results_evenly(),
             Strategy::Summarize => {
                 if let Some(summarizer) = summarizer {
                     run.summarize(summarizer)?;
@@ -188,6 +190,26 @@ impl<'a> Run<'a> {
             if target < current {
                 let reason = format!("over budget by {} tokens; oldest tool results are cut first", self.excess());
                 self.cut(i, target, reason);
+            }
+        }
+    }
+
+    /// Shares the cut across cuttable tool results by size (see [`even_targets`]). Results at
+    /// the floor stop shrinking; the rest of the excess is shared again, for a few rounds.
+    fn truncate_tool_results_evenly(&mut self) {
+        let floor = self.policy.min_tool_result_tokens;
+        for _ in 0..8 {
+            let excess = self.excess();
+            let before = self.total;
+            let cuttable: Vec<usize> =
+                (0..self.slots.len()).filter(|&i| Self::is_cuttable_tool_result(&self.slots[i])).collect();
+            let sizes: Vec<usize> = cuttable.iter().map(|&i| self.slots[i].content_tokens).collect();
+            let reason = format!("over budget by {excess} tokens; the cut is shared across tool results by size");
+            for (&i, target) in cuttable.iter().zip(even_targets(&sizes, excess, floor)) {
+                self.cut(i, target, reason.clone());
+            }
+            if self.fits() || self.total >= before {
+                return;
             }
         }
     }

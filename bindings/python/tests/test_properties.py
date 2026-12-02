@@ -8,7 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import reference
-from llm_context_fit import BudgetUnreachableError, Policy, fit
+from llm_context_fit import BudgetUnreachableError, Policy, Strategy, fit
 
 json_values = st.recursive(
     st.none() | st.booleans() | st.integers(-1000, 10**6) | st.text("ab .!?é", max_size=40),
@@ -72,3 +72,25 @@ def test_guarantees_and_parity(
     )
     assert ref_messages == result.messages
     assert {**ref_report, "counter": "chars"} == result.report.model_dump(mode="json")
+
+
+@settings(max_examples=200, deadline=None)
+@given(conversations(), st.floats(0, 1.1), st.integers(0, 64))
+def test_evenly_strategy_guarantees(
+    messages: list[dict[str, Any]], share: float, floor: int
+) -> None:
+    total = fit(messages, 10**9, counter="chars").report.tokens_before
+    budget = int(total * share)
+    policy = Policy(
+        strategies=(Strategy.TRUNCATE_TOOL_RESULTS_EVENLY, Strategy.DROP_OLDEST),
+        min_tool_result_tokens=floor,
+    )
+    try:
+        result = fit(messages, budget, policy, counter="chars")
+    except BudgetUnreachableError:
+        return
+    assert result.report.tokens_after <= budget
+    assert result.messages[0] == messages[0], "pinned system message kept"
+    for m in result.messages:
+        if m["role"] == "tool":
+            json.loads(m["content"])
