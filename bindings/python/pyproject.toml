@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "llm-context-fit"
-version = "0.3.0"
+version = "0.4.0"
 description = "Fit a conversation into a token budget without breaking it."
 readme = "README.md"
 license = "MIT"
