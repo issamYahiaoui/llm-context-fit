@@ -7,6 +7,8 @@
 
 Fit a conversation into a token budget without breaking it: tool results are cut by whole records, stay valid JSON, and say how much was removed.
 
+**[Try it in your browser](https://llm-context-fit.mr-issam-yahiaoui.workers.dev/playground/)**: paste a conversation, move the budget, and see which messages stay or go and why. Nothing to install.
+
 [![CI](https://github.com/issamYahiaoui/llm-context-fit/actions/workflows/ci.yml/badge.svg)](https://github.com/issamYahiaoui/llm-context-fit/actions/workflows/ci.yml)
 ![Rust · Python 3.12+ · Node 22](https://img.shields.io/badge/Rust%20%C2%B7%20Python%203.12%2B%20%C2%B7%20Node%2022-555)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -15,7 +17,7 @@ Fit a conversation into a token budget without breaking it: tool results are cut
 
 If the GIF does not play, here is the [last frame](assets/demo.png).
 **Walkthrough (88 s, captioned):** [docs/walkthrough.mp4](docs/walkthrough.mp4).
-**Live site:** deployed to Cloudflare Workers by CI on every release; the URL is in the latest release notes.
+**Live site:** [llm-context-fit.mr-issam-yahiaoui.workers.dev](https://llm-context-fit.mr-issam-yahiaoui.workers.dev), with the [playground](https://llm-context-fit.mr-issam-yahiaoui.workers.dev/playground/), deployed by CI on every release.
 
 ## Quickstart
 
@@ -125,6 +127,10 @@ unpinned run through your callback; `drop_oldest` removes the oldest unpinned gr
   equal.
 - **Measured, like for like** ([ADR 4](docs/adr/0004-benchmark-method.md)). The pure-Python
   baseline is the same algorithm, verified to give the same output.
+- **A playground on the same core** ([ADR 6](docs/adr/0006-browser-playground-on-webassembly.md)).
+  The browser runs `tailor-core` compiled to WebAssembly, so it cannot drift from the
+  library. It counts with the character estimate: the exact tokenizer tables would make the
+  page about 49 MB instead of about 270 KB.
 - **No telemetry** ([ADR 5](docs/adr/0005-releases-deploy-and-telemetry-scope.md)). Tailor
   makes no calls of its own; your summariser is traced by your SDK.
 

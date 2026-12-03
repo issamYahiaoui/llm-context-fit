@@ -13,7 +13,8 @@ Status: accepted, 2026-12-01
   renders the 1 to 3 minute walkthrough with on-screen captions. The release job regenerates
   both before the release commit.
 - **Deploy.** A library gets a static site: `scripts/build_site.py` writes the demo, the
-  walkthrough, usage and the latest numbers to `site/dist`, and wrangler deploys it as a
+  walkthrough, usage, the latest numbers and the browser playground (ADR 6) to `site/dist`,
+  and wrangler deploys it as a
   Workers static-assets project after each release. The job is skipped with a notice when
   `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is missing, and smoke-tests the live URL
   otherwise; a failure is written to the release notes and fails the job.
