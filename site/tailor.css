@@ -1,0 +1,24 @@
+/* Tailor's own rules on top of ink.css. Every colour comes from an ink.css variable. */
+main { padding-block: var(--space-60) 0; }
+section { margin-top: var(--space-88); }
+section > h2 { margin-bottom: var(--space-24); }
+.hero { display: grid; gap: var(--space-24); }
+.hero .acts { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.media { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-tile); background: var(--fill); }
+.list { margin: 0; padding-inline-start: 20px; display: grid; gap: var(--space-8); max-width: 72ch; color: var(--ink-secondary); }
+.list strong { color: var(--ink); font-weight: 500; }
+pre.out { white-space: pre; }
+.prose { max-width: 72ch; color: var(--ink-secondary); }
+
+/* Playground */
+.play-head { display: grid; gap: var(--space-16); margin-bottom: var(--space-40); }
+.budget { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: var(--space-12); align-items: center; }
+.budget input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--ink); }
+.policy { min-height: 96px; }
+.messages { min-height: 360px; }
+.result-head { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-16); align-items: baseline; }
+.result-head .state { font-size: 16px; }
+.changes td:first-child, .changes th:first-child { width: 2.5em; }
+.changes td.why { color: var(--ink-secondary); }
+pre.fitted { max-height: 420px; overflow: auto; font-size: 13px; }
+details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 500; }

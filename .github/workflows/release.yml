@@ -1,7 +1,8 @@
 name: Release
 
 # Runs only after CI has passed on main. Cuts a release with semantic-release, regenerates
-# the demo and the walkthrough, then deploys the site to Cloudflare and smoke-tests it.
+# the demo and the walkthrough, then deploys the site and playground to Cloudflare and
+# smoke-tests both in a browser.
 on:
   workflow_run:
     workflows: [CI]
@@ -97,13 +98,25 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         with:
           ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: taiki-e/install-action@v2
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: pnpm/action-setup@v4
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        with:
+          version: 10.26.0
       - uses: actions/setup-node@v5
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         with:
           node-version: 22
-      - name: Build the site
+      - name: Build the site and the playground
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        run: python3 scripts/build_site.py
+        run: make site
       - name: Deploy to Cloudflare Workers
         id: deploy
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
@@ -126,9 +139,12 @@ jobs:
           }
           for i in 1 2 3 4 5; do curl -fsS "$URL/" -o index.html && break; sleep 5; done
           grep -q "Tailor" index.html || fail "home page does not mention Tailor"
-          for path in demo.gif walkthrough.mp4 bench.json; do
+          for path in demo.gif walkthrough.mp4 bench.json ink.css playground/ playground/pkg/llm_context_fit_wasm_bg.wasm; do
             curl -fsSI "$URL/$path" > /dev/null || fail "$path is not served"
           done
+          (cd site && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium) \
+            || fail "could not install the browser for the playground check"
+          (cd site && BASE_URL="$URL" pnpm exec playwright test) || fail "the live playground does not work"
           gh release view "$TAG" --json body -q .body > notes.md
           printf '\n\nLive site: %s\n' "$URL" >> notes.md
           gh release edit "$TAG" --notes-file notes.md

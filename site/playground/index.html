@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{HEAD}}
+<title>Playground: Tailor</title>
+<meta name="description" content="Paste a conversation, move the token budget, and see which messages Tailor keeps, cuts or drops, and why. Runs in your browser.">
+<link rel="modulepreload" href="/playground/pkg/llm_context_fit_wasm.js">
+<script type="module" src="/playground/playground.js"></script>
+</head>
+<body>
+{{HEADER}}
+<main id="main" class="wrap">
+  <div class="play-head">
+    <h1>Playground</h1>
+    <p class="lead">Paste a conversation, move the budget, and see which messages stay, which are cut, and why.</p>
+    <p class="note">This page runs Tailor's Rust core, compiled to WebAssembly, in your browser. Nothing you type leaves the page or is stored. Tokens are counted with the character estimate (one token per four characters); the CLI and the Python and Node packages also count exactly with o200k or cl100k.</p>
+  </div>
+
+  <div class="play">
+    <form class="stack" id="input" autocomplete="off" onsubmit="return false">
+      <div class="field">
+        <span class="label" id="presets-label">Examples</span>
+        <div class="chips" role="group" aria-labelledby="presets-label" id="presets"></div>
+      </div>
+      <div class="field">
+        <label for="budget-range">Budget in tokens</label>
+        <div class="budget">
+          <input type="range" id="budget-range" min="20" max="2000" step="1" value="300" aria-describedby="budget-hint">
+          <input class="input" type="number" id="budget" min="1" max="1000000" step="1" value="300" aria-label="Budget in tokens, exact value" inputmode="numeric">
+        </div>
+        <span class="meta" id="budget-hint">The slider goes up to the size of the conversation.</span>
+      </div>
+      <div class="field">
+        <label for="messages">Messages (OpenAI chat format, JSON array)</label>
+        <textarea class="textarea messages" id="messages" spellcheck="false"></textarea>
+      </div>
+      <div class="field">
+        <label for="policy">Policy (JSON, optional)</label>
+        <textarea class="textarea policy" id="policy" spellcheck="false" aria-describedby="policy-hint"></textarea>
+        <span class="meta" id="policy-hint">Fields: <code>strategies</code> (<code>truncate_tool_results</code>, <code>truncate_tool_results_evenly</code>, <code>drop_oldest</code>), <code>pin</code>, <code>pin_system</code>, <code>pin_last_user</code>, <code>tool_result_max_tokens</code>, <code>min_tool_result_tokens</code>.</span>
+      </div>
+    </form>
+
+    <div class="stack" aria-labelledby="result-title">
+      <h2 id="result-title" class="sr">Result</h2>
+      <div class="result-head" id="status" role="status" aria-live="polite">
+        <span class="state">Loading the WebAssembly core</span>
+      </div>
+      <div class="scroll" id="changes-wrap" hidden>
+        <table class="changes">
+          <caption class="sr">What happened to each input message</caption>
+          <thead><tr><th scope="col">#</th><th scope="col">Role</th><th scope="col">Outcome</th><th scope="col">Why</th></tr></thead>
+          <tbody id="changes"></tbody>
+        </table>
+      </div>
+      <pre class="out error" id="error" hidden></pre>
+      <div class="field" id="fitted-wrap" hidden>
+        <span class="label" id="fitted-label">Fitted messages</span>
+        <pre class="out fitted" id="fitted" tabindex="0" aria-labelledby="fitted-label"></pre>
+      </div>
+      <details id="report-wrap" hidden>
+        <summary>Full report (JSON)</summary>
+        <pre class="out fitted" id="report" tabindex="0"></pre>
+      </details>
+    </div>
+  </div>
+</main>
+{{FOOTER}}
+</body>
+</html>

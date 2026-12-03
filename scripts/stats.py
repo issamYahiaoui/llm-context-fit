@@ -30,6 +30,7 @@ SOURCE = {
         "crates/tailor-cli/src",
         "bindings/python/src",
         "bindings/node/src",
+        "bindings/wasm/src",
     ],
     "Python": ["bindings/python/python"],
     "TypeScript": ["bindings/node/lib"],
@@ -39,6 +40,7 @@ TESTS = {
     "Python": ["bindings/python/tests"],
     "TypeScript": ["bindings/node/test"],
 }
+RUST_CRATES = ["-p", "tailor-core", "-p", "tailor-cli", "-p", "llm-context-fit-wasm"]
 # Unit tests living in `#[cfg(test)]` modules are counted as source lines by tokei.
 
 
@@ -62,10 +64,7 @@ def count_tests() -> dict[str, int]:
             "test",
             "--release",
             "-q",
-            "-p",
-            "tailor-core",
-            "-p",
-            "tailor-cli",
+            *RUST_CRATES,
             "--",
             "--list",
         ]
@@ -88,7 +87,7 @@ def count_tests() -> dict[str, int]:
 
 def wall_time() -> float:
     start = time.monotonic()
-    run(["cargo", "test", "--release", "-q", "-p", "tailor-core", "-p", "tailor-cli"])
+    run(["cargo", "test", "--release", "-q", *RUST_CRATES])
     run(["uv", "run", "--no-sync", "pytest", "-q"], cwd=ROOT / "bindings/python")
     run(["pnpm", "exec", "vitest", "run"], cwd=ROOT / "bindings/node")
     return round(time.monotonic() - start, 1)
@@ -102,10 +101,7 @@ def rust_coverage() -> float:
                 "cargo",
                 "llvm-cov",
                 "--release",
-                "-p",
-                "tailor-core",
-                "-p",
-                "tailor-cli",
+                *RUST_CRATES,
                 "--summary-only",
                 "--json",
             ],

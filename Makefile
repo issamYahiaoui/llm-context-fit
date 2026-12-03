@@ -5,7 +5,7 @@ UV := cd $(PY) && uv run --no-sync
 export PYO3_PYTHON := $(CURDIR)/$(PY)/.venv/bin/python
 
 .PHONY: dev cli python node test test-rust test-python test-node lint typecheck vectors \
-	bench stats stats-check demo walkthrough site docker clean
+	bench stats stats-check demo walkthrough wasm site playground-test docker clean
 
 dev: cli python node ## Build the CLI and both bindings
 
@@ -22,7 +22,7 @@ node:
 test: test-rust test-python test-node ## Every test suite
 
 test-rust:
-	cargo test --release -p tailor-core -p tailor-cli
+	cargo test --release -p tailor-core -p tailor-cli -p llm-context-fit-wasm
 
 test-python: python
 	$(UV) pytest
@@ -61,12 +61,23 @@ demo: cli ## Regenerate assets/demo.gif and assets/demo.png
 walkthrough: cli python node ## Regenerate docs/walkthrough.mp4
 	PATH=$(CURDIR)/target/release:$(CURDIR)/$(PY)/.venv/bin:$$PATH vhs demo/walkthrough.tape
 
-site: ## Build the static site into site/dist
+WASM_OUT := target/site-wasm
+
+wasm: ## Build the WebAssembly core the playground runs (needs wasm-bindgen-cli)
+	# Keep the target_features section wasm-bindgen reads; it strips the output itself.
+	CARGO_PROFILE_RELEASE_STRIP=false cargo build --release -p llm-context-fit-wasm --target wasm32-unknown-unknown
+	wasm-bindgen --target web --no-typescript --out-dir $(WASM_OUT) \
+		target/wasm32-unknown-unknown/release/llm_context_fit_wasm.wasm
+
+site: wasm ## Build the static site and the playground into site/dist
 	python3 scripts/build_site.py
+
+playground-test: site ## Drive the playground in a browser (BASE_URL tests a deployed site)
+	cd site && pnpm install --frozen-lockfile && pnpm exec playwright test
 
 docker:
 	docker build -t llm-context-fit .
 
 clean:
 	cargo clean
-	rm -rf $(NODE)/dist $(NODE)/native/*.node site/dist
+	rm -rf $(NODE)/dist $(NODE)/native/*.node site/dist site/node_modules site/test-results

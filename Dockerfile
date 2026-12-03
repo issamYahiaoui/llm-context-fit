@@ -5,9 +5,10 @@ COPY Cargo.toml Cargo.lock rustfmt.toml ./
 COPY crates crates
 COPY bindings/python/Cargo.toml bindings/python/Cargo.toml
 COPY bindings/node/Cargo.toml bindings/node/Cargo.toml
+COPY bindings/wasm/Cargo.toml bindings/wasm/Cargo.toml
 # The binding crates are workspace members; stub their sources so the CLI builds alone.
-RUN mkdir -p bindings/python/src bindings/node/src \
-    && touch bindings/python/src/lib.rs bindings/node/src/lib.rs \
+RUN mkdir -p bindings/python/src bindings/node/src bindings/wasm/src \
+    && touch bindings/python/src/lib.rs bindings/node/src/lib.rs bindings/wasm/src/lib.rs \
     && printf 'fn main() {}\n' > bindings/node/build.rs \
     && cargo build --release --locked -p tailor-cli
 
