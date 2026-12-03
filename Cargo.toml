@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/tailor-core", "crates/tailor-cli", "bindings/python", "bindings/node"]
+members = ["crates/tailor-core", "crates/tailor-cli", "bindings/python", "bindings/node", "bindings/wasm"]
 default-members = ["crates/tailor-core", "crates/tailor-cli"]
 
 [workspace.package]

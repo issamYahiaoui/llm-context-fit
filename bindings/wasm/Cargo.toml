@@ -1,0 +1,25 @@
+[package]
+name = "llm-context-fit-wasm"
+description = "WebAssembly build of tailor-core for the browser playground."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The browser build counts with the character estimate: the o200k and cl100k tables
+# would make the module about 49 MB instead of about 250 KB.
+default = []
+tiktoken = ["tailor-core/tiktoken"]
+
+[dependencies]
+tailor-core = { path = "../../crates/tailor-core", default-features = false }
+wasm-bindgen = "=0.2.130"
+
+[dev-dependencies]
+serde_json.workspace = true
