@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+### Features
+
+* **site:** browser playground and a black and white restyle ([4bf3a65](https://github.com/issamYahiaoui/llm-context-fit/commit/4bf3a651ef4688bb2c92ea02b2117c6993684dce))
+* **wasm:** build the core for WebAssembly with the bindings' JSON boundary ([0d044ef](https://github.com/issamYahiaoui/llm-context-fit/commit/0d044efb507f4b0ff6ef3bc087fd94a6336ad74e))
+
 ## [0.2.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.1.0...v0.2.0) (2026-12-02)
 
 ### Features
