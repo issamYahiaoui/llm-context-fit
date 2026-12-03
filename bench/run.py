@@ -1,6 +1,6 @@
 """Benchmark: time per fit at 1k messages, and the speed-up over a pure-Python equivalent.
 
-Rules (STANDARDS 4.13): a warm-up phase, at least 30 measured runs, a monotonic clock
+Rules: a warm-up phase, at least 30 measured runs, a monotonic clock
 (`time.perf_counter_ns` in Python, `std::time::Instant` in Rust), p50 and p95, never a
 single or best run. A fake summariser with a fixed 5 ms delay separates the library's own
 overhead from the provider's. Raw results go to `bench/results/bench.json`.
