@@ -1,21 +1,46 @@
-"""Builds the static site in site/dist: the demo, the walkthrough video, usage, and the
-latest benchmark numbers from bench/results. Deployed to Cloudflare by CI after a release."""
+"""Builds the static site in site/dist: the home page with the demo, the walkthrough and the
+latest numbers, the 404 page, and the playground with the WebAssembly core from `make wasm`.
+Deployed to Cloudflare by CI after a release."""
 
 import html
 import json
 import shutil
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "site" / "dist"
-TEMPLATE = ROOT / "site" / "index.html"
+SITE = ROOT / "site"
+OUT = SITE / "dist"
+WASM = ROOT / "target" / "site-wasm"
+WASM_FILES = ["llm_context_fit_wasm.js", "llm_context_fit_wasm_bg.wasm"]
+
+STATIC = [
+    "ink.css",
+    "tailor.css",
+    "theme.js",
+    "logo.svg",
+    "playground/playground.js",
+    "playground/presets.js",
+]
+ASSETS = [
+    ("assets/demo.gif", "demo.gif"),
+    ("assets/demo.png", "demo.png"),
+    ("docs/walkthrough.mp4", "walkthrough.mp4"),
+    ("bench/results/bench.json", "bench.json"),
+    ("bench/results/stats.json", "stats.json"),
+]
+PAGES = {
+    "index.html": "index.html",
+    "404.html": "404.html",
+    "playground/index.html": "playground/index.html",
+}
 
 
 def ms(us: float) -> str:
     return f"{us / 1000:.1f} ms"
 
 
-def numbers_rows() -> str:
+def numbers() -> tuple[str, str]:
     bench = json.loads((ROOT / "bench/results/bench.json").read_text())
     stats = json.loads((ROOT / "bench/results/stats.json").read_text())
     b = bench["summary"]
@@ -32,30 +57,55 @@ def numbers_rows() -> str:
         ("Rust source lines", f"{stats['loc_source']['Rust']:,}"),
     ]
     body = "\n".join(
-        f"<tr><td>{html.escape(a)}</td><td>{html.escape(v)}</td></tr>" for a, v in rows
+        f'<tr><td>{html.escape(a)}</td><td class="num">{html.escape(v)}</td></tr>' for a, v in rows
     )
-    note = f"{bench['machine']['cpu']}, commit {bench['commit']}, {bench['date']}, {b['rust_core_chars']['runs']} runs"
-    return body + f'\n<tr><td colspan="2" class="note">{html.escape(note)}</td></tr>'
+    note = (
+        f"{bench['machine']['cpu']}, commit {bench['commit']}, {bench['date']}, "
+        f"{b['rust_core_chars']['runs']} runs."
+    )
+    return body, html.escape(note)
+
+
+def render(template: str, page: str) -> str:
+    current = ' aria-current="page"' if page.startswith("playground/") else ""
+    header = (SITE / "header.html").read_text().replace("{{PLAYGROUND_CURRENT}}", current)
+    text = (
+        template.replace("{{HEAD}}", (SITE / "head.html").read_text().rstrip())
+        .replace("{{HEADER}}", header.rstrip())
+        .replace("{{FOOTER}}", (SITE / "footer.html").read_text().rstrip())
+    )
+    if "{{NUMBERS}}" in text:
+        rows, note = numbers()
+        text = text.replace("{{NUMBERS}}", rows).replace("{{NUMBERS_NOTE}}", note)
+    if "{{" in text:
+        sys.exit(f"{page}: unfilled placeholder left")
+    return text
+
+
+def copy(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(src, dst)
 
 
 def main() -> None:
+    missing = [name for name in WASM_FILES if not (WASM / name).exists()]
+    if missing:
+        sys.exit(f"missing {', '.join(missing)} in {WASM.relative_to(ROOT)}: run `make wasm` first")
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    page = TEMPLATE.read_text().replace("{{NUMBERS}}", numbers_rows())
-    (OUT / "index.html").write_text(page)
-    (OUT / "404.html").write_text(
-        '<!doctype html><meta charset="utf-8"><title>Not found</title><p>Not found. <a href="/">Tailor</a></p>'
-    )
-    for src, dst in [
-        ("assets/demo.gif", "demo.gif"),
-        ("assets/demo.png", "demo.png"),
-        ("docs/walkthrough.mp4", "walkthrough.mp4"),
-        ("assets/logo-light.svg", "logo.svg"),
-        ("bench/results/bench.json", "bench.json"),
-        ("bench/results/stats.json", "stats.json"),
-    ]:
-        shutil.copy(ROOT / src, OUT / dst)
+    for src, dst in PAGES.items():
+        target = OUT / dst
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(render((SITE / src).read_text(), src))
+    for name in STATIC:
+        copy(SITE / name, OUT / name)
+    for font in sorted((SITE / "fonts").iterdir()):
+        copy(font, OUT / "fonts" / font.name)
+    for name in WASM_FILES:
+        copy(WASM / name, OUT / "playground" / "pkg" / name)
+    for src, dst in ASSETS:
+        copy(ROOT / src, OUT / dst)
     print(f"site built in {OUT.relative_to(ROOT)}")
 
 

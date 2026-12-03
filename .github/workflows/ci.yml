@@ -63,6 +63,33 @@ jobs:
       - name: Run the image on the example session
         run: docker run --rm llm-context-fit | tee /dev/stderr | grep -q "after"
 
+  playground:
+    name: Site and playground
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - name: Browser
+        run: cd site && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - name: Build the site and drive the playground
+        run: make playground-test
+      - name: No colour with a hue in the site stylesheets
+        run: python3 scripts/check_greyscale.py
+
   numbers:
     name: Stats and benchmark
     runs-on: ubuntu-24.04

@@ -1,0 +1,13 @@
+{
+  "name": "llm-context-fit-site",
+  "private": true,
+  "description": "Browser tests for the project site and its playground.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
