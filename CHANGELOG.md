@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.3.0...v0.4.0) (2026-12-03)
+
+### Features
+
+* **site:** code, JSON and tables in shared blocks, with measured spacing ([98f27c4](https://github.com/issamYahiaoui/llm-context-fit/commit/98f27c427ffee10ef1737a33a33cd8969e7402a4))
+* **site:** icon theme switch in the header ([9d8bca3](https://github.com/issamYahiaoui/llm-context-fit/commit/9d8bca3ecd8227cff8b5a46f9b60be7bc1684e7d))
+
+### Bug Fixes
+
+* **site:** align the dropdown arrow and give chips a control border ([5b35cf1](https://github.com/issamYahiaoui/llm-context-fit/commit/5b35cf1add54abe97475dbe7d12e33b7f204d1f3))
+
 ## [0.3.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 ### Features
