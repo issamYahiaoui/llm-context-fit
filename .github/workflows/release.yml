@@ -139,7 +139,7 @@ jobs:
           }
           for i in 1 2 3 4 5; do curl -fsS "$URL/" -o index.html && break; sleep 5; done
           grep -q "Tailor" index.html || fail "home page does not mention Tailor"
-          for path in demo.gif walkthrough.mp4 bench.json ink.css playground/ playground/pkg/llm_context_fit_wasm_bg.wasm; do
+          for path in demo.gif walkthrough.mp4 bench.json ink.css ink.js playground/ playground/pkg/llm_context_fit_wasm_bg.wasm; do
             curl -fsSI "$URL/$path" > /dev/null || fail "$path is not served"
           done
           (cd site && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium) \

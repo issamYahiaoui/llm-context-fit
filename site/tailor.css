@@ -1,24 +1,36 @@
-/* Tailor's own rules on top of ink.css. Every colour comes from an ink.css variable. */
+/* Tailor's own rules on top of ink.css. Every colour and gap comes from an ink.css variable. */
+
+/* Page rhythm: a section starts 88px after the last one; its heading sits 12px above its
+   intro, and its content starts 24px below the intro. */
 main { padding-block: var(--space-60) 0; }
 section { margin-top: var(--space-88); }
-section > h2 { margin-bottom: var(--space-24); }
-.hero { display: grid; gap: var(--space-24); }
-.hero .acts { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.media { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-tile); background: var(--fill); }
-.list { margin: 0; padding-inline-start: 20px; display: grid; gap: var(--space-8); max-width: 72ch; color: var(--ink-secondary); }
-.list strong { color: var(--ink); font-weight: 500; }
-pre.out { white-space: pre; }
-.prose { max-width: 72ch; color: var(--ink-secondary); }
+section > h2 + .intro { margin-top: var(--space-12); }
+section > .intro + * { margin-top: var(--space-24); }
+.intro { max-width: 60ch; color: var(--ink-secondary); }
+.intro code { padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--fill); color: var(--ink); }
 
-/* Playground */
-.play-head { display: grid; gap: var(--space-16); margin-bottom: var(--space-40); }
+/* Hero: the same rhythm, heading 12px above its intro and the actions 24px below. */
+.hero { display: grid; gap: var(--space-12); }
+.hero .acts { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-12); }
+.media { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-tile); background: var(--fill); }
+.blocks { display: grid; gap: var(--space-16); }
+.block > figcaption a { color: var(--ink); }
+
+/* Playground: heading 12px above its intro, the note 24px below, the tool 40px below that. */
+.play-head { display: grid; gap: var(--space-12); margin-bottom: var(--space-40); }
+.play-head .note { margin-top: var(--space-12); }
+.play h2.label { font: 500 14px/1.55 var(--font-sans); letter-spacing: 0; }
 .budget { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: var(--space-12); align-items: center; }
-.budget input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--ink); }
+.budget input { height: 44px; min-height: 0; }
+.budget input[type="range"] { width: 100%; margin: 0; accent-color: var(--ink); }
 .policy { min-height: 96px; }
 .messages { min-height: 360px; }
-.result-head { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-16); align-items: baseline; }
+.result-head { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-16); align-items: baseline; min-height: 44px; }
 .result-head .state { font-size: 16px; }
-.changes td:first-child, .changes th:first-child { width: 2.5em; }
+.changes td.num, .changes th.num { width: 3em; }
 .changes td.why { color: var(--ink-secondary); }
-pre.fitted { max-height: 420px; overflow: auto; font-size: 13px; }
-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 500; }
+/* Every message gets a full row: the table grows instead of scrolling, and on a phone it
+   scrolls sideways inside its block rather than squeezing the reason to one word a line. */
+#changes-wrap .scroll { max-height: none; }
+.changes { min-width: 560px; }
+.changes td.why { min-width: 12em; }

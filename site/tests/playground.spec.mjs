@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-const status = (page) => page.getByRole("status");
+const status = (page) => page.getByRole("status").first();
+
+/** The fitted messages, read back through the block's Copy button as a visitor would. */
+async function copiedFitted(page) {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("#fitted-wrap").getByRole("button", { name: "Copy" }).click();
+  return JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+}
 
 test("the default example runs the core and shows a valid cut", async ({ page }) => {
   await page.goto("/playground/");
@@ -11,7 +18,9 @@ test("the default example runs the core and shows a valid cut", async ({ page })
   await expect(rows).toHaveCount(6);
   await expect(rows.nth(3)).toContainText("Cut:");
 
-  const fitted = JSON.parse(await page.locator("#fitted").innerText());
+  await expect(page.locator("#fitted .tree")).toBeVisible();
+  await expect(page.locator("#report .tree")).toContainText("changes");
+  const fitted = await copiedFitted(page);
   const tool = fitted.find((m) => m.role === "tool");
   const items = JSON.parse(tool.content);
   expect(items.at(-1)).toMatch(/^\[truncated: \d+ of 40 items omitted\]$/);
@@ -33,7 +42,7 @@ test("an edited conversation and budget are fitted again", async ({ page }) => {
   await expect(status(page)).toContainText("budget 80");
   await expect(page.getByRole("button", { name: "Long chat" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("#changes")).toContainText("Dropped");
-  const fitted = JSON.parse(await page.locator("#fitted").innerText());
+  const fitted = await copiedFitted(page);
   expect(fitted[0].content).toBe("Be brief.");
   expect(fitted.at(-1).content).toBe("Last question?");
 });

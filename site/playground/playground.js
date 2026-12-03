@@ -114,7 +114,7 @@ function renderChanges(input, report) {
   const rows = input.map((message, index) => {
     const tr = document.createElement("tr");
     const { kind, word, why } = outcome(byIndex.get(index));
-    tr.append(cell(String(index)), cell(message.role ?? ""), stateCell(kind, word), cell(why, "why"));
+    tr.append(cell(String(index), "num"), cell(message.role ?? ""), stateCell(kind, word), cell(why, "why"));
     return tr;
   });
   el.changes.replaceChildren(...rows);
@@ -128,6 +128,13 @@ function renderStatus(kind, title, detail) {
   meta.className = "meta";
   meta.textContent = detail;
   el.status.replaceChildren(state, meta);
+}
+
+/** Shows a value as the shared folding JSON tree, with a copy button for the whole value. */
+function showJson(container, value) {
+  const slot = document.createElement("pre");
+  container.replaceChildren(slot);
+  window.ink.json(slot, value);
 }
 
 const number = (n) => n.toLocaleString("en-US");
@@ -155,8 +162,8 @@ function run() {
     `${report.messages_before} messages in, ${report.messages_after} out, ${changed} ${changed === 1 ? "change" : "changes"}`,
   );
   renderChanges(JSON.parse(el.messages.value), report);
-  el.fitted.textContent = JSON.stringify(messages, null, 2);
-  el.report.textContent = JSON.stringify(report, null, 2);
+  showJson(el.fitted, messages);
+  showJson(el.report, report);
   el.error.hidden = true;
   el.changesWrap.hidden = el.fittedWrap.hidden = el.reportWrap.hidden = false;
 }

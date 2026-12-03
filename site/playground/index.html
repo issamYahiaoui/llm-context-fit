@@ -12,7 +12,7 @@
 <main id="main" class="wrap">
   <div class="play-head">
     <h1>Playground</h1>
-    <p class="lead">Paste a conversation, move the budget, and see which messages stay, which are cut, and why.</p>
+    <p class="intro">Paste a conversation, move the budget, and see which messages stay, which are cut, and why.</p>
     <p class="note">This page runs Tailor's Rust core, compiled to WebAssembly, in your browser. Nothing you type leaves the page or is stored. Tokens are counted with the character estimate (one token per four characters); the CLI and the Python and Node packages also count exactly with o200k or cl100k.</p>
   </div>
 
@@ -41,27 +41,31 @@
       </div>
     </form>
 
-    <div class="stack" aria-labelledby="result-title">
-      <h2 id="result-title" class="sr">Result</h2>
-      <div class="result-head" id="status" role="status" aria-live="polite">
-        <span class="state">Loading the WebAssembly core</span>
+    <div class="stack" role="region" aria-labelledby="result-title">
+      <div class="field">
+        <h2 id="result-title" class="label">Result</h2>
+        <div class="result-head" id="status" role="status" aria-live="polite">
+          <span class="state">Loading the WebAssembly core</span>
+        </div>
       </div>
-      <div class="scroll" id="changes-wrap" hidden>
-        <table class="changes">
-          <caption class="sr">What happened to each input message</caption>
-          <thead><tr><th scope="col">#</th><th scope="col">Role</th><th scope="col">Outcome</th><th scope="col">Why</th></tr></thead>
-          <tbody id="changes"></tbody>
-        </table>
-      </div>
+      <figure class="block" id="changes-wrap" hidden>
+        <figcaption>What happened to each input message</figcaption>
+        <div class="scroll">
+          <table class="data changes">
+            <thead><tr><th scope="col" class="num">#</th><th scope="col">Role</th><th scope="col">Outcome</th><th scope="col">Why</th></tr></thead>
+            <tbody id="changes"></tbody>
+          </table>
+        </div>
+      </figure>
       <pre class="out error" id="error" hidden></pre>
-      <div class="field" id="fitted-wrap" hidden>
-        <span class="label" id="fitted-label">Fitted messages</span>
-        <pre class="out fitted" id="fitted" tabindex="0" aria-labelledby="fitted-label"></pre>
-      </div>
-      <details id="report-wrap" hidden>
-        <summary>Full report (JSON)</summary>
-        <pre class="out fitted" id="report" tabindex="0"></pre>
-      </details>
+      <figure class="block" id="fitted-wrap" hidden>
+        <figcaption>Fitted messages</figcaption>
+        <div id="fitted"></div>
+      </figure>
+      <figure class="block" id="report-wrap" hidden>
+        <figcaption>Report</figcaption>
+        <div id="report"></div>
+      </figure>
     </div>
   </div>
 </main>
