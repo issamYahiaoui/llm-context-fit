@@ -18,6 +18,7 @@ STATIC = [
     "ink.css",
     "tailor.css",
     "theme.js",
+    "ink.js",
     "logo.svg",
     "playground/playground.js",
     "playground/presets.js",
