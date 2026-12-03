@@ -53,11 +53,11 @@ Fitting a 1,000-message agent conversation to a quarter of its size takes the Ru
 <!-- STATS:START -->
 | Metric | Value | How it was measured |
 |---|---|---|
-| Source lines | Rust 1,612 · Python 174 · TypeScript 179 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Source lines | Rust 1,672 · Python 174 · TypeScript 179 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
 | Test lines | Rust 547 · Python 261 · TypeScript 217 | `tokei` over the test directories |
-| Tests | 126 (Rust 58 · Python 43 · TypeScript 25) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
-| Line coverage | 94.8% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
-| Test suite wall time | 7.0 s | all three suites, release build, commit `8181a3f`, 2026-12-02 |
+| Tests | 129 (Rust 61 · Python 43 · TypeScript 25) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Line coverage | 94.0% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
+| Test suite wall time | 8.9 s | all three suites, release build, commit `fb5f446`, 2026-12-03 |
 | Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
 | Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
 | Fit 1k messages, Rust core | p50 5.8 ms · p95 6.4 ms (chars) · p50 24.6 ms · p95 36.7 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.10GHz, commit `b144446`, 2026-12-01 |
