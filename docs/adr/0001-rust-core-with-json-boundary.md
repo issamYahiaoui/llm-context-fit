@@ -4,7 +4,7 @@ Status: accepted, 2026-12-01
 
 ## Context
 
-The spec asks for one fast core shared by Python and Node, with the same test vectors passing
+The goal is one fast core shared by Python and Node, with the same test vectors passing
 through all three. Chat messages are open-ended: providers add fields (`cache_control`,
 `refusal`, `audio`) that must survive untouched.
 

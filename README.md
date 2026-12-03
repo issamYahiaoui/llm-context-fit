@@ -155,10 +155,9 @@ unpinned run through your callback; `drop_oldest` removes the oldest unpinned gr
 > Results stay valid JSON, but a cut array ends with a string note. A consumer that expects
 > every element to have the same type should handle that last element.
 
-## Roadmap
+## Contributing
 
-v1 milestones are in [ROADMAP.md](ROADMAP.md); what comes next, ranked, is in
-[BACKLOG.md](BACKLOG.md). Changes per release: [CHANGELOG.md](CHANGELOG.md).
+Bug reports and ideas are welcome in [issues](https://github.com/issamYahiaoui/llm-context-fit/issues). Changes per release are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 
