@@ -1,0 +1,81 @@
+{
+  "name": "custom_counter_text",
+  "budget": 400,
+  "counter": "len",
+  "policy": {},
+  "summary": null,
+  "input": [
+    {
+      "role": "user",
+      "content": "Summarise the notes 📝"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c1",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "c1",
+      "content": "Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. "
+    }
+  ],
+  "expected": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Summarise the notes 📝"
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "c1",
+            "type": "function",
+            "function": {
+              "name": "read",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": "Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. Erledigt ✅. Weiter mit 🚀 Schritt zwei. [truncated: 937 of 1170 chars omitted]",
+        "tool_call_id": "c1"
+      }
+    ],
+    "report": {
+      "budget": 400,
+      "counter": "custom",
+      "tokens_before": 1297,
+      "tokens_after": 399,
+      "messages_before": 3,
+      "messages_after": 3,
+      "changes": [
+        {
+          "action": "truncated",
+          "index": 2,
+          "role": "tool",
+          "kind": "text",
+          "kept": 233,
+          "total": 1170,
+          "unit": "chars",
+          "tokens_before": 1179,
+          "tokens_after": 281,
+          "reason": "over budget by 897 tokens; oldest tool results are cut first"
+        }
+      ]
+    }
+  }
+}

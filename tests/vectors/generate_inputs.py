@@ -3,6 +3,10 @@
 Run `python tests/vectors/generate_inputs.py`, then `make vectors` to fill in the expected
 output from the Rust core. Review the diff before committing: the expected output is the
 contract every binding is tested against.
+
+The counter `len` is not a built-in name: each binding passes its own callable that returns
+the number of characters (Unicode code points), and the expected output comes from the same
+counter written in Rust.
 """
 
 import json
@@ -151,6 +155,17 @@ VECTORS: list[dict[str, Any]] = [
             {"role": "user", "content": "要約して"},
             call("c1", "read"),
             tool("c1", "これは長い文書です。" * 40 + " Ende des Textes. Fin du texte!"),
+        ],
+    },
+    {"name": "custom_counter_json_array", "budget": 3600, "counter": "len", "input": BASE},
+    {
+        "name": "custom_counter_text",
+        "budget": 400,
+        "counter": "len",
+        "input": [
+            {"role": "user", "content": "Summarise the notes 📝"},
+            call("c1", "read"),
+            tool("c1", "Erledigt ✅. Weiter mit 🚀 Schritt zwei. " * 30),
         ],
     },
 ]

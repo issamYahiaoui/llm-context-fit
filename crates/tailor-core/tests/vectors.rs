@@ -1,16 +1,29 @@
 //! Shared test vectors in `tests/vectors/`: the same files run through Rust, Python and Node.
 //! `BLESS=1 cargo test --test vectors` rewrites the expected output from this implementation.
+//! A vector whose counter is `len` uses a caller-supplied counter that returns the number of
+//! characters; each binding passes its own callable for it.
 
 use std::fs;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use tailor_core::{Message, Summarizer, fit_json};
+use tailor_core::{Message, Summarizer, TokenCounter, fit_json, fit_json_with_counter};
 
 struct Fixed(String);
 impl Summarizer for Fixed {
     fn summarize(&self, _: &[Message], _: usize) -> Result<String, String> {
         Ok(self.0.clone())
+    }
+}
+
+/// The Rust side of the `len` counter: one token per character.
+struct CharLen;
+impl TokenCounter for CharLen {
+    fn count(&self, text: &str) -> usize {
+        text.chars().count()
+    }
+    fn name(&self) -> &str {
+        "custom"
     }
 }
 
@@ -20,13 +33,14 @@ fn vector_dir() -> PathBuf {
 
 fn run(vector: &Value) -> Value {
     let summarizer = vector["summary"].as_str().map(|s| Fixed(s.to_owned()));
-    let result = fit_json(
-        &vector["input"].to_string(),
-        vector["budget"].as_u64().unwrap() as usize,
-        Some(&vector["policy"].to_string()),
-        vector["counter"].as_str().unwrap(),
-        summarizer.as_ref().map(|s| s as &dyn Summarizer),
-    );
+    let input = vector["input"].to_string();
+    let budget = vector["budget"].as_u64().unwrap() as usize;
+    let policy = vector["policy"].to_string();
+    let summarizer = summarizer.as_ref().map(|s| s as &dyn Summarizer);
+    let result = match vector["counter"].as_str().unwrap() {
+        "len" => fit_json_with_counter(&input, budget, Some(&policy), &CharLen, summarizer),
+        name => fit_json(&input, budget, Some(&policy), name, summarizer),
+    };
     match result {
         Ok((messages, report)) => json!({
             "messages": serde_json::from_str::<Value>(&messages).unwrap(),
