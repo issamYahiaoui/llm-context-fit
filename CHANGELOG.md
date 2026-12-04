@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.4.0...v0.5.0) (2026-12-04)
+
+### Features
+
+* **core:** fit with any token counter through fit_json_with_counter ([307eb2d](https://github.com/issamYahiaoui/llm-context-fit/commit/307eb2dc01a7073a8f026e48b7d12edfc4fe1d27))
+* **node:** accept a token counter function in fit ([04c0271](https://github.com/issamYahiaoui/llm-context-fit/commit/04c0271b6de78e8d57cc907a9eea160311fbc70a))
+* **python:** accept a token counter function in fit ([738796a](https://github.com/issamYahiaoui/llm-context-fit/commit/738796aaf858b940fb8bf41bdd8f31bcb726471e))
+
 ## [0.4.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.3.0...v0.4.0) (2026-12-03)
 
 ### Features
