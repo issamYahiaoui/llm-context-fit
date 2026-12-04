@@ -15,7 +15,7 @@ use crate::ports::TokenCounter;
 pub const COUNTER_NAMES: &[&str] = &["o200k", "cl100k", "chars"];
 
 /// Looks up a counter by name: `o200k`, `cl100k` (tiktoken encodings) or `chars`.
-pub fn counter_by_name(name: &str) -> Result<Box<dyn TokenCounter>, FitError> {
+pub fn counter_by_name(name: &str) -> Result<Box<dyn TokenCounter + Send + Sync>, FitError> {
     match name {
         "chars" => Ok(Box::new(CharEstimate)),
         #[cfg(feature = "tiktoken")]

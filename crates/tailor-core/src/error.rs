@@ -21,6 +21,10 @@ pub enum FitError {
     /// The summariser callback failed.
     #[error("summariser failed: {0}")]
     SummarizerFailed(String),
+    /// A token counter supplied by the caller failed or returned something other than a
+    /// non-negative integer. Raised by the bindings, which own the callback.
+    #[error("token counter failed: {0}")]
+    CounterFailed(String),
 }
 
 impl FitError {
@@ -32,6 +36,7 @@ impl FitError {
             Self::InvalidInput(_) => "invalid_input",
             Self::UnknownCounter(_) => "unknown_counter",
             Self::SummarizerFailed(_) => "summarizer_failed",
+            Self::CounterFailed(_) => "counter_failed",
         }
     }
 }
