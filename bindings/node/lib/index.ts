@@ -32,6 +32,7 @@ interface Native {
     policyJson: string | null,
     counter: string,
     summarize: ((messagesJson: string, maxTokens: number) => string) | null,
+    count: ((text: string) => number) | null,
   ): { messages: string; report: string };
   countTokens(text: string, counter: string): number;
 }
@@ -41,9 +42,19 @@ const native = createRequire(import.meta.url)("../native/index.cjs") as Native;
 /** Summarises messages in at most `maxTokens` tokens. Called at most once per `fit`. */
 export type Summarize = (messages: Message[], maxTokens: number) => string;
 
+/**
+ * A token counter of your own: text in, a non-negative integer out. Use it for models whose
+ * tokenizer is not built in, such as Anthropic or Gemini models.
+ */
+export type CountTokens = (text: string) => number;
+
 export interface FitOptions {
-  /** Token counter. Default `o200k`. */
-  counter?: Counter;
+  /**
+   * A built-in counter name, or your own `CountTokens` function. Default `o200k`.
+   * The report names a function `custom`; if it throws or returns anything but a
+   * non-negative integer, `fit` throws a `TailorError` of kind `counter_failed`.
+   */
+  counter?: Counter | CountTokens;
   /** Summariser used by the `summarize` strategy. */
   summarize?: Summarize;
 }
@@ -57,7 +68,7 @@ const FitArgsSchema = z.object({
   messages: z.array(MessageSchema),
   budget: z.int().nonnegative().max(0xffff_ffff),
   policy: PolicySchema,
-  counter: CounterSchema,
+  counter: z.union([CounterSchema, z.custom<CountTokens>((value) => typeof value === "function")]),
 });
 
 /**
@@ -77,6 +88,17 @@ export function fit(
   }
   const args = parsed.data;
   let thrown: unknown;
+  const userCount = typeof args.counter === "function" ? args.counter : null;
+  const count = userCount
+    ? (text: string): number => {
+        try {
+          return checkedCount(userCount(text));
+        } catch (err) {
+          thrown ??= err;
+          throw err;
+        }
+      }
+    : null;
   const user = options.summarize;
   const callback = user
     ? (messagesJson: string, maxTokens: number): string => {
@@ -93,8 +115,9 @@ export function fit(
       JSON.stringify(args.messages),
       args.budget,
       JSON.stringify(args.policy),
-      args.counter,
+      typeof args.counter === "string" ? args.counter : "o200k",
       callback,
+      count,
     );
     return {
       messages: JSON.parse(out.messages) as Message[],
@@ -103,6 +126,14 @@ export function fit(
   } catch (err) {
     throw fromNative(err, thrown);
   }
+}
+
+/** Passes a count through, or throws when it is not a non-negative 32-bit integer. */
+function checkedCount(tokens: unknown): number {
+  if (typeof tokens === "number" && Number.isInteger(tokens) && tokens >= 0 && tokens <= 0xffff_ffff) {
+    return tokens;
+  }
+  throw new TypeError(`counter must return a non-negative integer, got ${String(tokens)}`);
 }
 
 /** Counts tokens in `text` the same way `fit` does. */

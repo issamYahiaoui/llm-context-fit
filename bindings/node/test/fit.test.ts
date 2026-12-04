@@ -86,6 +86,40 @@ describe("fit", () => {
     }
   });
 
+  it("uses a counter function the same way as the built-in estimate", () => {
+    const quarter = (text: string): number => Math.ceil(Array.from(text).length / 4);
+    const budget = fit(conversation, 100_000, {}, { counter: "chars" }).report.tokens_before - 400;
+    const builtIn = fit(conversation, budget, {}, { counter: "chars" });
+    const custom = fit(conversation, budget, {}, { counter: quarter });
+    expect(custom.messages).toEqual(builtIn.messages);
+    expect(custom.report).toEqual({ ...builtIn.report, counter: "custom" });
+  });
+
+  it("keeps the counter's error as the cause", () => {
+    const boom = new Error("tokenizer missing");
+    try {
+      fit(
+        conversation,
+        50,
+        {},
+        {
+          counter: () => {
+            throw boom;
+          },
+        },
+      );
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toBeInstanceOf(TailorError);
+      expect((err as TailorError).kind).toBe("counter_failed");
+      expect((err as TailorError).cause).toBe(boom);
+    }
+  });
+
+  it.each([-1, 1.5, Number.NaN, "3", null])("rejects a counter that returns %s", (value) => {
+    expect(kindOf(() => fit(conversation, 100_000, {}, { counter: () => value as number }))).toBe("counter_failed");
+  });
+
   it("raises typed errors", () => {
     expect(kindOf(() => fit(conversation, 5, {}, { counter: "chars" }))).toBe("budget_unreachable");
     expect(kindOf(() => fit(conversation, 50, { pin: [99] }, { counter: "chars" }))).toBe("invalid_policy");

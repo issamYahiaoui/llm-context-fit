@@ -1,6 +1,11 @@
 /** Stable error kinds, shared with the Rust core and the Python binding. */
 export type TailorErrorKind =
-  "budget_unreachable" | "invalid_policy" | "invalid_input" | "unknown_counter" | "summarizer_failed";
+  | "budget_unreachable"
+  | "invalid_policy"
+  | "invalid_input"
+  | "unknown_counter"
+  | "summarizer_failed"
+  | "counter_failed";
 
 const KINDS: readonly TailorErrorKind[] = [
   "budget_unreachable",
@@ -8,6 +13,7 @@ const KINDS: readonly TailorErrorKind[] = [
   "invalid_input",
   "unknown_counter",
   "summarizer_failed",
+  "counter_failed",
 ];
 
 /** Raised by `fit` when the budget cannot be met or the input is invalid. */

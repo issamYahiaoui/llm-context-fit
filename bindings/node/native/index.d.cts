@@ -12,8 +12,11 @@ export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-was
 /** Counts tokens in `text` with the named counter. */
 export declare function countTokens(text: string, counter: string): number
 
-/** Fits a JSON array of messages into `budget` tokens. */
-export declare function fitJson(messagesJson: string, budget: number, policyJson: string | undefined | null, counter: string, summarize?: ((arg0: string, arg1: number) => string) | undefined | null): FitJsonResult
+/**
+ * Fits a JSON array of messages into `budget` tokens. `count`, when given, replaces the
+ * named `counter`.
+ */
+export declare function fitJson(messagesJson: string, budget: number, policyJson: string | undefined | null, counter: string, summarize?: ((arg0: string, arg1: number) => string) | undefined | null, count?: ((arg: string) => number) | undefined | null): FitJsonResult
 
 /** Fitted messages and report, both as JSON. */
 export interface FitJsonResult {
