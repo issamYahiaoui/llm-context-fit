@@ -3,12 +3,12 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { TailorError, fit, type Counter, type Message, type Policy } from "../lib/index.js";
+import { TailorError, fit, type CountTokens, type Counter, type Message, type Policy } from "../lib/index.js";
 
 interface Vector {
   name: string;
   budget: number;
-  counter: Counter;
+  counter: Counter | "len";
   policy: Policy;
   summary: string | null;
   input: Message[];
@@ -21,6 +21,10 @@ const vectors = readdirSync(dir)
   .sort()
   .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as Vector);
 
+/** `len` is the caller-supplied counter: one token per character (code point). */
+const counterFor = (name: Counter | "len"): Counter | CountTokens =>
+  name === "len" ? (text) => Array.from(text).length : name;
+
 describe("shared vectors", () => {
   it("finds the vectors", () => {
     expect(vectors.length).toBeGreaterThanOrEqual(10);
@@ -30,7 +34,7 @@ describe("shared vectors", () => {
     const summary = vector.summary;
     const run = () =>
       fit(vector.input, vector.budget, vector.policy, {
-        counter: vector.counter,
+        counter: counterFor(vector.counter),
         ...(summary === null ? {} : { summarize: () => summary }),
       });
     const expected = vector.expected;

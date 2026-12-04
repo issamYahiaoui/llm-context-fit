@@ -10,6 +10,8 @@ from llm_context_fit._models import Counter, Policy, Report
 
 Message = dict[str, Any]
 SummarizeFn = Callable[[list[Message], int], str]
+CountTokens = Callable[[str], int]
+"""A token counter of your own: text in, a non-negative token count out."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,10 +27,14 @@ def fit(
     budget: int,
     policy: Policy | None = None,
     *,
-    counter: Counter = "o200k",
+    counter: Counter | CountTokens = "o200k",
     summarize: SummarizeFn | None = None,
 ) -> FitResult:
     """Fit OpenAI-style chat `messages` into `budget` tokens.
+
+    `counter` is a built-in name or your own `(text) -> int` callable, for example the
+    tokenizer of an Anthropic or Gemini model; the report then names it `custom`. If it
+    raises or returns anything but a non-negative integer, `fit` raises `CounterError`.
 
     `summarize(messages, max_tokens) -> str` is called at most once, when the policy
     reaches its summarise step. Raises a `TailorError` subclass when the budget cannot
@@ -46,8 +52,9 @@ def fit(
 
         callback = call_user
 
+    name, count = ("o200k", counter) if callable(counter) else (counter, None)
     out_messages, report = _native.fit_json(
-        json.dumps(list(messages)), budget, policy_json, counter, callback
+        json.dumps(list(messages)), budget, policy_json, name, callback, count
     )
     return FitResult(messages=json.loads(out_messages), report=Report.model_validate_json(report))
 

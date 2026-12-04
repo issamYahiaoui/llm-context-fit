@@ -5,9 +5,14 @@ from typing import Any
 import pytest
 
 from conftest import load_vectors
-from llm_context_fit import Policy, TailorError, fit
+from llm_context_fit import Counter, CountTokens, Policy, TailorError, fit
 
 ERRORS = {"budget_unreachable": "BudgetUnreachableError"}
+
+
+def counter_for(name: str) -> Counter | CountTokens:
+    """`len` is the caller-supplied counter: one token per character."""
+    return len if name == "len" else name  # type: ignore[return-value]
 
 
 @pytest.mark.parametrize("vector", load_vectors(), ids=lambda v: v["name"])
@@ -23,7 +28,7 @@ def test_vector(vector: dict[str, Any]) -> None:
         vector["input"],
         vector["budget"],
         Policy.model_validate(vector["policy"]),
-        counter=vector["counter"],
+        counter=counter_for(vector["counter"]),
         summarize=summarize if summary is not None else None,
     )
     if "error" in expected:

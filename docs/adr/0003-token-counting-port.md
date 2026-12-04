@@ -26,5 +26,11 @@ the o200k count of every message is most of the cost of `fit`.
 - `bpe-openai` embeds prebuilt tables, so the CLI binary and the Node addon are each about
   48 MiB. That is the price of the faster counts; a lighter build is in the backlog.
 
-- Counts for non-OpenAI models are approximate; the README says so and suggests a margin.
-- A custom counter supplied from Python or Node is a backlog item.
+- Counts for non-OpenAI models are approximate with the built-in counters; the README says so
+  and suggests a margin, or a counter of the user's own.
+- Python and Node can pass their own counter function. The bindings wrap it in
+  an adapter of the same port and call `fit_json_with_counter`. Because those callables must
+  stay on the caller's thread, `TokenCounter` no longer requires `Send + Sync`;
+  `counter_by_name` still returns a thread-safe counter. A failing callback is kept and
+  re-raised as `counter_failed` once the fit returns; until then the adapter returns 0, so
+  the core needs no error path in its hot loop.

@@ -5,15 +5,28 @@ use crate::application::fit::fit;
 use crate::domain::message::Message;
 use crate::domain::policy::Policy;
 use crate::error::FitError;
-use crate::ports::Summarizer;
+use crate::ports::{Summarizer, TokenCounter};
 
 /// JSON in, JSON out: the entry point the Python and Node bindings share.
-/// Returns `(messages_json, report_json)`.
+/// `counter` is a name accepted by [`counter_by_name`]. Returns `(messages_json, report_json)`.
 pub fn fit_json(
     messages_json: &str,
     budget: usize,
     policy_json: Option<&str>,
     counter: &str,
+    summarizer: Option<&dyn Summarizer>,
+) -> Result<(String, String), FitError> {
+    let counter = counter_by_name(counter)?;
+    fit_json_with_counter(messages_json, budget, policy_json, counter.as_ref(), summarizer)
+}
+
+/// Like [`fit_json`], with any [`TokenCounter`], such as one that calls back into Python or
+/// JavaScript.
+pub fn fit_json_with_counter(
+    messages_json: &str,
+    budget: usize,
+    policy_json: Option<&str>,
+    counter: &dyn TokenCounter,
     summarizer: Option<&dyn Summarizer>,
 ) -> Result<(String, String), FitError> {
     let messages: Vec<Message> =
@@ -22,8 +35,7 @@ pub fn fit_json(
         Some(text) => serde_json::from_str(text).map_err(|e| FitError::InvalidPolicy(e.to_string()))?,
         None => Policy::default(),
     };
-    let counter = counter_by_name(counter)?;
-    let outcome = fit(messages, budget, &policy, counter.as_ref(), summarizer)?;
+    let outcome = fit(messages, budget, &policy, counter, summarizer)?;
     Ok((to_json(&outcome.messages), to_json(&outcome.report)))
 }
 
