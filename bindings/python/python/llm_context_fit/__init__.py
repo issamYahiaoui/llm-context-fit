@@ -5,7 +5,7 @@
 >>> result.messages, result.report.changes
 """
 
-from llm_context_fit._fit import FitResult, count_tokens, fit
+from llm_context_fit._fit import CountTokens, FitResult, count_tokens, fit
 from llm_context_fit._models import (
     Change,
     Counter,
@@ -18,6 +18,7 @@ from llm_context_fit._models import (
 )
 from llm_context_fit._native import (
     BudgetUnreachableError,
+    CounterError,
     InvalidInputError,
     InvalidPolicyError,
     SummarizerError,
@@ -28,7 +29,9 @@ from llm_context_fit._native import (
 __all__ = [
     "BudgetUnreachableError",
     "Change",
+    "CountTokens",
     "Counter",
+    "CounterError",
     "Dropped",
     "FitResult",
     "InvalidInputError",

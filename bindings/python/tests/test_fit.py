@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from llm_context_fit import (
     BudgetUnreachableError,
+    CounterError,
     Dropped,
     InvalidInputError,
     InvalidPolicyError,
@@ -69,6 +70,33 @@ def test_summarizer_exception_is_the_cause(conversation: Conversation) -> None:
     with pytest.raises(SummarizerError) as info:
         fit(conversation, 50, policy, counter="chars", summarize=broken)
     assert isinstance(info.value.__cause__, RuntimeError)
+
+
+def test_custom_counter_matches_the_built_in_estimate(conversation: Conversation) -> None:
+    def quarter(text: str) -> int:
+        return -(-len(text) // 4)
+
+    budget = fit(conversation, 100_000, counter="chars").report.tokens_before - 400
+    built_in = fit(conversation, budget, counter="chars")
+    custom = fit(conversation, budget, counter=quarter)
+    assert custom.messages == built_in.messages
+    assert custom.report.counter == "custom"
+    assert custom.report.model_copy(update={"counter": "chars"}) == built_in.report
+
+
+def test_counter_exception_is_the_cause(conversation: Conversation) -> None:
+    def broken(_text: str) -> int:
+        raise RuntimeError("tokenizer missing")
+
+    with pytest.raises(CounterError) as info:
+        fit(conversation, 50, counter=broken)
+    assert isinstance(info.value.__cause__, RuntimeError)
+
+
+@pytest.mark.parametrize("value", [-1, 1.5, "3", None])
+def test_counter_must_return_a_non_negative_int(conversation: Conversation, value: object) -> None:
+    with pytest.raises(CounterError):
+        fit(conversation, 100_000, counter=lambda _text: value)  # type: ignore[arg-type,return-value]
 
 
 def test_errors_are_typed(conversation: Conversation) -> None:

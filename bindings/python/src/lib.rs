@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
-use tailor_core::{FitError, Message, Summarizer};
+use tailor_core::{FitError, Message, Summarizer, TokenCounter};
 
 create_exception!(_native, TailorError, PyException, "Base class for every error raised by fit.");
 create_exception!(
@@ -19,6 +19,7 @@ create_exception!(_native, InvalidPolicyError, TailorError, "The policy is inval
 create_exception!(_native, InvalidInputError, TailorError, "The messages are not valid chat messages.");
 create_exception!(_native, UnknownCounterError, TailorError, "The token counter name is not known.");
 create_exception!(_native, SummarizerError, TailorError, "The summariser callback failed.");
+create_exception!(_native, CounterError, TailorError, "The token counter callback failed.");
 
 /// Calls a Python callable `(messages_json: str, max_tokens: int) -> str`.
 /// A Python exception is kept so it can be re-raised as the cause.
@@ -39,6 +40,32 @@ impl Summarizer for PySummarizer<'_> {
     }
 }
 
+/// Calls a Python callable `(text: str) -> int`. The first exception is kept, later calls
+/// return 0, and `fit_json` raises it once the fit returns.
+struct PyCounter<'py> {
+    callback: Bound<'py, PyAny>,
+    raised: RefCell<Option<PyErr>>,
+}
+
+impl TokenCounter for PyCounter<'_> {
+    fn count(&self, text: &str) -> usize {
+        if self.raised.borrow().is_some() {
+            return 0;
+        }
+        match self.callback.call1((text,)).and_then(|r| r.extract::<usize>()) {
+            Ok(tokens) => tokens,
+            Err(err) => {
+                *self.raised.borrow_mut() = Some(err);
+                0
+            }
+        }
+    }
+
+    fn name(&self) -> &str {
+        "custom"
+    }
+}
+
 fn serde_json_string(messages: &[Message]) -> String {
     tailor_core::domain::message::to_json(messages)
 }
@@ -51,14 +78,16 @@ fn to_py_err(py: Python<'_>, err: FitError, cause: Option<PyErr>) -> PyErr {
         FitError::InvalidInput(_) => InvalidInputError::new_err(text),
         FitError::UnknownCounter(_) => UnknownCounterError::new_err(text),
         FitError::SummarizerFailed(_) => SummarizerError::new_err(text),
+        FitError::CounterFailed(_) => CounterError::new_err(text),
     };
     py_err.set_cause(py, cause);
     py_err
 }
 
 /// Fits a JSON list of messages into `budget` tokens. Returns `(messages_json, report_json)`.
+/// `count`, when given, replaces the named `counter`.
 #[pyfunction]
-#[pyo3(signature = (messages_json, budget, policy_json=None, counter="o200k", summarize=None))]
+#[pyo3(signature = (messages_json, budget, policy_json=None, counter="o200k", summarize=None, count=None))]
 fn fit_json(
     py: Python<'_>,
     messages_json: &str,
@@ -66,17 +95,28 @@ fn fit_json(
     policy_json: Option<&str>,
     counter: &str,
     summarize: Option<Bound<'_, PyAny>>,
+    count: Option<Bound<'_, PyAny>>,
 ) -> PyResult<(String, String)> {
-    match summarize {
-        None => py
+    if summarize.is_none() && count.is_none() {
+        return py
             .detach(|| tailor_core::fit_json(messages_json, budget, policy_json, counter, None))
-            .map_err(|e| to_py_err(py, e, None)),
-        Some(callback) => {
-            let summarizer = PySummarizer { callback, raised: RefCell::new(None) };
-            tailor_core::fit_json(messages_json, budget, policy_json, counter, Some(&summarizer))
-                .map_err(|e| to_py_err(py, e, summarizer.raised.take()))
-        }
+            .map_err(|e| to_py_err(py, e, None));
     }
+    let summarizer = summarize.map(|callback| PySummarizer { callback, raised: RefCell::new(None) });
+    let as_summarizer = summarizer.as_ref().map(|s| s as &dyn Summarizer);
+    let result = match count {
+        None => tailor_core::fit_json(messages_json, budget, policy_json, counter, as_summarizer),
+        Some(callback) => {
+            let custom = PyCounter { callback, raised: RefCell::new(None) };
+            let result = tailor_core::fit_json_with_counter(messages_json, budget, policy_json, &custom, as_summarizer);
+            if let Some(err) = custom.raised.take() {
+                let failed = FitError::CounterFailed(err.to_string());
+                return Err(to_py_err(py, failed, Some(err)));
+            }
+            result
+        }
+    };
+    result.map_err(|e| to_py_err(py, e, summarizer.and_then(|s| s.raised.take())))
 }
 
 /// Counts tokens in `text` with the named counter.
@@ -98,5 +138,6 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("InvalidInputError", py.get_type::<InvalidInputError>())?;
     m.add("UnknownCounterError", py.get_type::<UnknownCounterError>())?;
     m.add("SummarizerError", py.get_type::<SummarizerError>())?;
+    m.add("CounterError", py.get_type::<CounterError>())?;
     Ok(())
 }
