@@ -53,11 +53,11 @@ Fitting a 1,000-message agent conversation to a quarter of its size takes the Ru
 <!-- STATS:START -->
 | Metric | Value | How it was measured |
 |---|---|---|
-| Source lines | Rust 1,672 · Python 174 · TypeScript 179 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
-| Test lines | Rust 547 · Python 261 · TypeScript 217 | `tokei` over the test directories |
-| Tests | 129 (Rust 61 · Python 43 · TypeScript 25) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Source lines | Rust 1,748 · Python 186 · TypeScript 205 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Test lines | Rust 557 · Python 284 · TypeScript 250 | `tokei` over the test directories |
+| Tests | 146 (Rust 61 · Python 51 · TypeScript 34) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
 | Line coverage | 94.0% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
-| Test suite wall time | 8.9 s | all three suites, release build, commit `fb5f446`, 2026-12-03 |
+| Test suite wall time | 10.9 s | all three suites, release build, commit `7d61509`, 2026-12-04 |
 | Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
 | Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
 | Fit 1k messages, Rust core | p50 5.8 ms · p95 6.4 ms (chars) · p50 24.6 ms · p95 36.7 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.10GHz, commit `b144446`, 2026-12-01 |
@@ -92,7 +92,7 @@ flowchart LR
   dropped together, so the provider never sees an orphaned call or result.
 - **Counting.** `o200k` and `cl100k` give exact tiktoken counts; `chars` estimates one token
   per four characters. Per-message overhead follows OpenAI's formula (3 per message, 3 per
-  reply).
+  reply). For any other model, pass your own counter (below).
 - **The report** lists every truncation, summary and drop with the input index, tokens before
   and after, what was kept out of how many, and the reason.
 
@@ -111,6 +111,27 @@ Strategies: `truncate_tool_results` cuts the oldest tool results first;
 `truncate_tool_results_evenly` cuts every tool result by the same share of its size, so no
 old result becomes a stub while newer ones stay whole; `summarize` replaces the oldest
 unpinned run through your callback; `drop_oldest` removes the oldest unpinned groups.
+
+### Your own token counter
+
+For Anthropic, Gemini or local models, pass a function that counts tokens in a piece of
+text. `fit` calls it for every piece it measures and the report names it `custom`.
+
+```python
+from transformers import AutoTokenizer
+
+tok = AutoTokenizer.from_pretrained("Qwen/Qwen3-8B")
+result = fit(messages, budget=8000, counter=lambda text: len(tok.encode(text)))
+```
+
+```ts
+const result = fit(conversation, 8000, {}, { counter: (text) => myTokenizer.encode(text).length });
+```
+
+The function must be deterministic and return a non-negative integer. If it throws or returns
+anything else, `fit` raises `CounterError` in Python and a `TailorError` of kind
+`counter_failed` in Node, with your error as the cause. It runs on the calling thread, so a
+slow counter makes `fit` slow: cache it if you count the same text often.
 
 ## Design decisions and tradeoffs
 
@@ -150,8 +171,8 @@ unpinned run through your callback; `drop_oldest` removes the oldest unpinned gr
 
 - You need the meaning of everything kept: Tailor cuts and drops; it does not compress
   semantically.
-- Your provider is not OpenAI: counts for Anthropic or Gemini models are approximate. Keep a
-  margin, or use the `chars` estimate.
+- Your provider is not OpenAI and you have no tokenizer for it: the built-in counts are then
+  approximate. Keep a margin, or pass your own counter.
 - Your messages use content-part arrays or provider-specific tool blocks (Anthropic
   `tool_result` parts): those are kept or dropped whole, never cut.
 - Your budget is so tight that the system prompt and the last question do not fit: `fit`
