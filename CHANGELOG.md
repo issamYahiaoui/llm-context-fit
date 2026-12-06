@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.1](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.5.0...v0.5.1) (2026-12-06)
+
+### Bug Fixes
+
+* take the shared stylesheet with the violet accent ([571d26d](https://github.com/issamYahiaoui/llm-context-fit/commit/571d26d3d029e2f445a4f2c8d75f8dc3f93fe486))
+
 ## [0.5.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.4.0...v0.5.0) (2026-12-04)
 
 ### Features
