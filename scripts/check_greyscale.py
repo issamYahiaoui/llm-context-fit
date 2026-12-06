@@ -30,13 +30,18 @@ def files() -> list[Path]:
     )
 
 
+# The design system's one accent (violet: primary button, current nav item, focus ring).
+ACCENT = {"a78bfa", "c4b5fd", "6d28d9", "5b21b6"}
+
+
 def hued(text: str) -> list[str]:
     found: list[str] = []
     for match in HEX.finditer(text):
         digits = match.group(1)
         if len(digits) == 3:
             digits = "".join(c * 2 for c in digits)
-        if len({digits[0:2].lower(), digits[2:4].lower(), digits[4:6].lower()}) > 1:
+        grey = len({digits[0:2].lower(), digits[2:4].lower(), digits[4:6].lower()}) == 1
+        if not grey and digits.lower() not in ACCENT:
             found.append(match.group(0))
     for match in RGB.finditer(text):
         if len(set(match.groups())) > 1:
