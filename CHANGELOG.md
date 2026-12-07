@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.5.1...v0.6.0) (2026-12-07)
+
+### Features
+
+* **bindings:** report the cut block and part in Python and Node ([0658eca](https://github.com/issamYahiaoui/llm-context-fit/commit/0658ecaa54229ecfa9b4c8aa6be45893100d6f85))
+* cut Anthropic tool_result blocks and group them with tool_use ([5e33c68](https://github.com/issamYahiaoui/llm-context-fit/commit/5e33c6883dd9286c6657cd8e70682e628d8ab19a))
+
 ## [0.5.1](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.5.0...v0.5.1) (2026-12-06)
 
 ### Bug Fixes
