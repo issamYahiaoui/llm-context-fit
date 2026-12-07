@@ -6,9 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::Value;
-
-use crate::domain::message::{Message, REPLY_OVERHEAD, groups};
+use crate::domain::message::{Message, REPLY_OVERHEAD, TextPath, groups};
 use crate::domain::policy::{Policy, Strategy};
 use crate::domain::report::{Change, Report};
 use crate::domain::share::even_targets;
@@ -80,18 +78,48 @@ enum Origin {
     Summary(Vec<Covered>),
 }
 
+/// One tool-result text inside a message that may be cut.
+#[derive(Clone, Debug)]
+struct Piece {
+    path: TextPath,
+    original: String,
+    /// Tokens of the original text, counted once.
+    original_tokens: usize,
+    tokens: usize,
+}
+
 #[derive(Clone, Debug)]
 struct Slot {
     origin: Origin,
     group: usize,
     message: Message,
-    original_content: Value,
     original_tokens: usize,
-    /// Tokens of the original content alone, counted once.
-    original_content_tokens: usize,
+    /// Tokens of the content outside the pieces; cuts never change it.
+    skeleton_tokens: usize,
+    pieces: Vec<Piece>,
     tokens: usize,
-    content_tokens: usize,
     pinned: bool,
+}
+
+impl Slot {
+    fn new(origin: Origin, group: usize, message: Message, pinned: bool, counter: &dyn TokenCounter) -> Self {
+        let pieces: Vec<Piece> = message
+            .tool_result_texts()
+            .into_iter()
+            .map(|(path, text)| {
+                let tokens = counter.count(text);
+                Piece { path, original: text.to_owned(), original_tokens: tokens, tokens }
+            })
+            .collect();
+        let skeleton_tokens = message.skeleton_tokens(counter);
+        let content_tokens = skeleton_tokens + pieces.iter().map(|p| p.tokens).sum::<usize>();
+        let tokens = message.tokens_with_content(content_tokens, counter);
+        Self { origin, group, message, original_tokens: tokens, skeleton_tokens, pieces, tokens, pinned }
+    }
+
+    fn content_tokens(&self) -> usize {
+        self.skeleton_tokens + self.pieces.iter().map(|p| p.tokens).sum::<usize>()
+    }
 }
 
 struct Run<'a> {
@@ -103,13 +131,14 @@ struct Run<'a> {
     next_group: usize,
     policy: &'a Policy,
     counter: &'a dyn TokenCounter,
-    truncations: BTreeMap<usize, Change>,
+    /// Keyed by input index and piece number.
+    truncations: BTreeMap<(usize, usize), Change>,
     changes: Vec<Change>,
 }
 
 impl<'a> Run<'a> {
     fn new(messages: Vec<Message>, budget: usize, policy: &'a Policy, counter: &'a dyn TokenCounter) -> Self {
-        let last_user = messages.iter().rposition(|m| m.role == "user");
+        let last_user = messages.iter().rposition(|m| m.role == "user" && !m.is_tool_result());
         let mut group_of = vec![0; messages.len()];
         let all_groups = groups(&messages);
         for (g, range) in all_groups.iter().enumerate() {
@@ -125,19 +154,7 @@ impl<'a> Run<'a> {
                     || (policy.pin_system && matches!(message.role.as_str(), "system" | "developer"))
                     || (policy.pin_last_user && Some(i) == last_user)
                     || policy.pin.contains(&i);
-                let content_tokens = message.content_tokens(counter);
-                let tokens = message.tokens_with_content(content_tokens, counter);
-                Slot {
-                    origin: Origin::Input(i),
-                    group: group_of[i],
-                    original_content: message.content.clone(),
-                    original_tokens: tokens,
-                    original_content_tokens: content_tokens,
-                    tokens,
-                    content_tokens,
-                    pinned,
-                    message,
-                }
+                Slot::new(Origin::Input(i), group_of[i], message, pinned, counter)
             })
             .collect();
         let total = REPLY_OVERHEAD + slots.iter().map(|s| s.tokens).sum::<usize>();
@@ -163,33 +180,35 @@ impl<'a> Run<'a> {
         self.total.saturating_sub(self.budget)
     }
 
-    fn is_cuttable_tool_result(slot: &Slot) -> bool {
-        !slot.pinned && slot.message.is_tool_result() && slot.original_content.is_string()
+    /// Every tool-result text that may be cut, oldest first, as (slot, piece) pairs.
+    fn cuttable(&self) -> Vec<(usize, usize)> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter(|(_, slot)| !slot.pinned && slot.message.is_tool_result())
+            .flat_map(|(i, slot)| (0..slot.pieces.len()).map(move |p| (i, p)))
+            .collect()
     }
 
     fn cap_tool_results(&mut self, cap: usize) {
-        for i in 0..self.slots.len() {
-            let slot = &self.slots[i];
-            if Self::is_cuttable_tool_result(slot) && slot.content_tokens > cap {
-                self.cut(i, cap, format!("tool result over the {cap}-token cap"));
+        for (i, p) in self.cuttable() {
+            if self.slots[i].pieces[p].tokens > cap {
+                self.cut(i, p, cap, format!("tool result over the {cap}-token cap"));
             }
         }
     }
 
     fn truncate_tool_results(&mut self) {
         let floor = self.policy.min_tool_result_tokens;
-        for i in 0..self.slots.len() {
+        for (i, p) in self.cuttable() {
             if self.fits() {
                 return;
             }
-            if !Self::is_cuttable_tool_result(&self.slots[i]) {
-                continue;
-            }
-            let current = self.slots[i].content_tokens;
+            let current = self.slots[i].pieces[p].tokens;
             let target = current.saturating_sub(self.excess()).max(floor);
             if target < current {
                 let reason = format!("over budget by {} tokens; oldest tool results are cut first", self.excess());
-                self.cut(i, target, reason);
+                self.cut(i, p, target, reason);
             }
         }
     }
@@ -201,12 +220,11 @@ impl<'a> Run<'a> {
         for _ in 0..8 {
             let excess = self.excess();
             let before = self.total;
-            let cuttable: Vec<usize> =
-                (0..self.slots.len()).filter(|&i| Self::is_cuttable_tool_result(&self.slots[i])).collect();
-            let sizes: Vec<usize> = cuttable.iter().map(|&i| self.slots[i].content_tokens).collect();
+            let cuttable = self.cuttable();
+            let sizes: Vec<usize> = cuttable.iter().map(|&(i, p)| self.slots[i].pieces[p].tokens).collect();
             let reason = format!("over budget by {excess} tokens; the cut is shared across tool results by size");
-            for (&i, target) in cuttable.iter().zip(even_targets(&sizes, excess, floor)) {
-                self.cut(i, target, reason.clone());
+            for (&(i, p), target) in cuttable.iter().zip(even_targets(&sizes, excess, floor)) {
+                self.cut(i, p, target, reason.clone());
             }
             if self.fits() || self.total >= before {
                 return;
@@ -214,27 +232,31 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// Cuts slot `i`'s original content to `target` tokens if that saves anything.
-    fn cut(&mut self, i: usize, target: usize, reason: String) {
+    /// Cuts piece `p` of slot `i` from its original text to `target` tokens if that saves
+    /// anything.
+    fn cut(&mut self, i: usize, p: usize, target: usize, reason: String) {
         let counter = self.counter;
         let slot = &mut self.slots[i];
-        let Some(text) = slot.original_content.as_str() else { return };
-        let known = Some(slot.original_content_tokens);
+        let piece = &mut slot.pieces[p];
+        let (text, known) = (piece.original.as_str(), Some(piece.original_tokens));
         let t = truncate_json_counted(text, known, target, counter)
             .unwrap_or_else(|| truncate_text_counted(text, known, target, counter));
-        if t.tokens >= slot.content_tokens {
+        if t.tokens >= piece.tokens {
             return;
         }
-        slot.message.content = Value::String(t.content);
-        slot.content_tokens = t.tokens;
-        let tokens = slot.message.tokens_with_content(t.tokens, counter);
+        piece.tokens = t.tokens;
+        let path = piece.path;
+        slot.message.set_text(path, t.content);
+        let tokens = slot.message.tokens_with_content(slot.content_tokens(), counter);
         self.total = self.total - slot.tokens + tokens;
         slot.tokens = tokens;
         if let Origin::Input(index) = slot.origin {
             self.truncations.insert(
-                index,
+                (index, p),
                 Change::Truncated {
                     index,
+                    block: path.block(),
+                    part: path.part(),
                     role: slot.message.role.clone(),
                     kind: t.kind,
                     kept: t.kept,
@@ -285,9 +307,9 @@ impl<'a> Run<'a> {
         let inputs: Vec<Message> = taken.iter().map(|s| s.message.clone()).collect();
         let text = summarizer.summarize(&inputs, limit).map_err(FitError::SummarizerFailed)?;
         let text = truncate_text(&text, limit, self.counter).content;
-        let message = Message::new(role, text);
-        let content_tokens = message.content_tokens(self.counter);
-        let tokens = message.tokens_with_content(content_tokens, self.counter);
+        let summary =
+            Slot::new(Origin::Summary(Vec::new()), self.next_group, Message::new(role, text), false, self.counter);
+        let tokens = summary.tokens;
         if tokens >= freed {
             return Ok(());
         }
@@ -297,20 +319,8 @@ impl<'a> Run<'a> {
         let reason = format!("over budget by {} tokens; oldest unpinned messages summarised", self.excess());
         let position = self.slots.iter().position(|s| chosen.contains(&s.group)).expect("chosen is not empty");
         self.slots.retain(|s| !chosen.contains(&s.group));
-        for index in &indices {
-            self.truncations.remove(index);
-        }
-        let summary = Slot {
-            origin: Origin::Summary(covered),
-            group: self.next_group,
-            original_content: message.content.clone(),
-            original_tokens: tokens,
-            original_content_tokens: content_tokens,
-            tokens,
-            content_tokens,
-            pinned: false,
-            message,
-        };
+        self.truncations.retain(|(index, _), _| !indices.contains(index));
+        let summary = Slot { origin: Origin::Summary(covered), ..summary };
         self.next_group += 1;
         self.slots.insert(position, summary);
         self.total = self.total - freed + tokens;
@@ -344,7 +354,7 @@ impl<'a> Run<'a> {
             self.changes.retain(|c| !matches!(c, Change::Summarized { indices: s, .. } if *s == indices));
         }
         for c in covered(&slot) {
-            self.truncations.remove(&c.index);
+            self.truncations.retain(|(index, _), _| *index != c.index);
             let reason = match *first_index {
                 Some(first) => format!("dropped together with message {first}, which calls it"),
                 None => reason.to_owned(),
@@ -357,7 +367,22 @@ impl<'a> Run<'a> {
     }
 
     fn finish(self) -> FitOutcome {
-        let mut changes: Vec<Change> = self.truncations.into_values().chain(self.changes).collect();
+        let final_tokens: BTreeMap<usize, usize> = self
+            .slots
+            .iter()
+            .filter_map(|s| match s.origin {
+                Origin::Input(index) => Some((index, s.tokens)),
+                Origin::Summary(_) => None,
+            })
+            .collect();
+        let truncations = self.truncations.into_values().map(|mut change| {
+            // A message with several cut blocks reports its final size on each of them.
+            if let Change::Truncated { index, tokens_after, .. } = &mut change {
+                *tokens_after = final_tokens[index];
+            }
+            change
+        });
+        let mut changes: Vec<Change> = truncations.chain(self.changes).collect();
         changes.sort_by_key(Change::first_index);
         let report = Report {
             budget: self.budget,

@@ -31,9 +31,15 @@ impl TruncationKind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Change {
-    /// A message's content was cut.
+    /// A message's content was cut. For an Anthropic `tool_result` block, `block` is its
+    /// position in the message's content and `part` the text part inside it, if any.
+    /// `tokens_before` and `tokens_after` are always for the whole message.
     Truncated {
         index: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        block: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part: Option<usize>,
         role: String,
         kind: TruncationKind,
         kept: usize,
