@@ -8,7 +8,11 @@ import pytest
 import reference
 from conftest import load_vectors
 
-CHAR_VECTORS = [v for v in load_vectors() if v["counter"] == "chars"]
+# The baseline mirrors the OpenAI format the benchmark runs on; the Anthropic vectors are
+# checked against the Rust core and both bindings in test_vectors.py.
+CHAR_VECTORS = [
+    v for v in load_vectors() if v["counter"] == "chars" and not v["name"].startswith("anthropic_")
+]
 
 
 @pytest.mark.parametrize("vector", CHAR_VECTORS, ids=lambda v: v["name"])
