@@ -90,7 +90,7 @@ const { messages, report } = fit(conversation, 8000, { tool_result_max_tokens: 1
       <ul>
         <li>You need to keep the meaning of everything: Tailor cuts and drops; it does not compress semantically.</li>
         <li>Your provider counts tokens differently from tiktoken (Anthropic, Gemini): use a margin or the character estimate.</li>
-        <li>Your messages use content-part arrays or provider-specific tool blocks: those are kept or dropped whole, never cut.</li>
+        <li>Your large content is not a tool result (images, long pasted parts): only tool results are cut, in OpenAI or Anthropic format; everything else is kept or dropped whole.</li>
       </ul>
     </div>
   </section>

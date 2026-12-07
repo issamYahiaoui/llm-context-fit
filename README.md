@@ -32,7 +32,7 @@ From code, the same core:
 from llm_context_fit import fit, Policy          # make python
 
 result = fit(messages, budget=8000, policy=Policy(tool_result_max_tokens=1500))
-result.messages        # fitted OpenAI-style messages, unknown fields kept
+result.messages        # fitted OpenAI or Anthropic messages, unknown fields kept
 result.report.changes  # Truncated / Summarized / Dropped, each with a reason
 ```
 
@@ -89,12 +89,14 @@ flowchart LR
   `"_truncated": "3 of 7 fields omitted"`. The element at the cut can itself be cut the same
   way. Plain text is cut at a sentence end, then a word, then a character.
 - **Groups.** An assistant message with `tool_calls` and its `tool` results are kept or
-  dropped together, so the provider never sees an orphaned call or result.
+  dropped together, so the provider never sees an orphaned call or result. The same holds for
+  Anthropic `tool_use` blocks and the `tool_result` message after them.
 - **Counting.** `o200k` and `cl100k` give exact tiktoken counts; `chars` estimates one token
   per four characters. Per-message overhead follows OpenAI's formula (3 per message, 3 per
   reply). For any other model, pass your own counter (below).
 - **The report** lists every truncation, summary and drop with the input index, tokens before
-  and after, what was kept out of how many, and the reason.
+  and after, what was kept out of how many, and the reason. A cut inside an Anthropic
+  `tool_result` also names its `block` (and `part`, for a list of content parts).
 
 | Policy field | Default | Meaning |
 |---|---|---|
@@ -111,6 +113,32 @@ Strategies: `truncate_tool_results` cuts the oldest tool results first;
 `truncate_tool_results_evenly` cuts every tool result by the same share of its size, so no
 old result becomes a stub while newer ones stay whole; `summarize` replaces the oldest
 unpinned run through your callback; `drop_oldest` removes the oldest unpinned groups.
+
+### Anthropic messages
+
+Messages in the Anthropic Messages API format work as they are; no option is needed. Each
+`tool_result` block is cut on its own, by whole records like any other tool result: its string
+content, or each `text` part of its content list. Images and other blocks are kept whole. A
+message with `tool_use` blocks is dropped together with the `tool_result` message after it.
+
+```python
+messages = [
+    {"role": "user", "content": "Find open issues about truncation."},
+    {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "toolu_1", "name": "search", "input": {"q": "truncation"}},
+    ]},
+    {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "toolu_1", "content": json.dumps(issues)},
+    ]},
+    {"role": "user", "content": "Which one is oldest?"},
+]
+result = fit(messages, budget=4000, policy=Policy(summary_role="user"))
+result.report.changes[0].block  # 0: the tool_result block that was cut, if one was
+```
+
+The system prompt is a separate parameter in that API, so subtract its tokens from the
+budget. `pin_last_user` pins the last user message that is not only tool results. Set
+`summary_role="user"` when you summarise, because the API has no `system` role in messages.
 
 ### Your own token counter
 
@@ -154,6 +182,9 @@ slow counter makes `fit` slow: cache it if you count the same text often.
   page about 49 MB instead of about 270 KB.
 - **No telemetry** ([ADR 5](docs/adr/0005-releases-deploy-and-telemetry-scope.md)). Tailor
   makes no calls of its own; your summariser is traced by your SDK.
+- **Two message formats, no switch** ([ADR 7](docs/adr/0007-anthropic-message-format.md)).
+  OpenAI and Anthropic tool calls and results are recognised by their shape, and each
+  Anthropic `tool_result` block is cut on its own.
 
 ## Compared with
 
@@ -173,8 +204,8 @@ slow counter makes `fit` slow: cache it if you count the same text often.
   semantically.
 - Your provider is not OpenAI and you have no tokenizer for it: the built-in counts are then
   approximate. Keep a margin, or pass your own counter.
-- Your messages use content-part arrays or provider-specific tool blocks (Anthropic
-  `tool_result` parts): those are kept or dropped whole, never cut.
+- Your large content is not a tool result (images, long user-pasted parts): only tool results
+  are cut; everything else is kept or dropped whole.
 - Your budget is so tight that the system prompt and the last question do not fit: `fit`
   raises `budget_unreachable` instead of touching pinned messages.
 
