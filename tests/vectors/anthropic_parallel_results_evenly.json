@@ -1,0 +1,145 @@
+{
+  "name": "anthropic_parallel_results_evenly",
+  "budget": 400,
+  "counter": "chars",
+  "policy": {
+    "strategies": [
+      "truncate_tool_results_evenly",
+      "drop_oldest"
+    ]
+  },
+  "summary": null,
+  "input": [
+    {
+      "role": "user",
+      "content": "Search two sources and read the log."
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_a",
+          "name": "search",
+          "input": {}
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_b",
+          "name": "logs",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_a",
+          "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"title\":\"Result 3\",\"url\":\"https://example.com/3\"},{\"id\":4,\"title\":\"Result 4\",\"url\":\"https://example.com/4\"},{\"id\":5,\"title\":\"Result 5\",\"url\":\"https://example.com/5\"},{\"id\":6,\"title\":\"Result 6\",\"url\":\"https://example.com/6\"},{\"id\":7,\"title\":\"Result 7\",\"url\":\"https://example.com/7\"},{\"id\":8,\"title\":\"Result 8\",\"url\":\"https://example.com/8\"},{\"id\":9,\"title\":\"Result 9\",\"url\":\"https://example.com/9\"},{\"id\":10,\"title\":\"Result 10\",\"url\":\"https://example.com/10\"},{\"id\":11,\"title\":\"Result 11\",\"url\":\"https://example.com/11\"},{\"id\":12,\"title\":\"Result 12\",\"url\":\"https://example.com/12\"},{\"id\":13,\"title\":\"Result 13\",\"url\":\"https://example.com/13\"},{\"id\":14,\"title\":\"Result 14\",\"url\":\"https://example.com/14\"},{\"id\":15,\"title\":\"Result 15\",\"url\":\"https://example.com/15\"},{\"id\":16,\"title\":\"Result 16\",\"url\":\"https://example.com/16\"},{\"id\":17,\"title\":\"Result 17\",\"url\":\"https://example.com/17\"},{\"id\":18,\"title\":\"Result 18\",\"url\":\"https://example.com/18\"},{\"id\":19,\"title\":\"Result 19\",\"url\":\"https://example.com/19\"},{\"id\":20,\"title\":\"Result 20\",\"url\":\"https://example.com/20\"},{\"id\":21,\"title\":\"Result 21\",\"url\":\"https://example.com/21\"},{\"id\":22,\"title\":\"Result 22\",\"url\":\"https://example.com/22\"},{\"id\":23,\"title\":\"Result 23\",\"url\":\"https://example.com/23\"},{\"id\":24,\"title\":\"Result 24\",\"url\":\"https://example.com/24\"},{\"id\":25,\"title\":\"Result 25\",\"url\":\"https://example.com/25\"},{\"id\":26,\"title\":\"Result 26\",\"url\":\"https://example.com/26\"},{\"id\":27,\"title\":\"Result 27\",\"url\":\"https://example.com/27\"},{\"id\":28,\"title\":\"Result 28\",\"url\":\"https://example.com/28\"},{\"id\":29,\"title\":\"Result 29\",\"url\":\"https://example.com/29\"}]"
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_b",
+          "content": [
+            {
+              "type": "text",
+              "text": "Step 0 finished in 0 ms. Step 1 finished in 7 ms. Step 2 finished in 14 ms. Step 3 finished in 21 ms. Step 4 finished in 28 ms. Step 5 finished in 35 ms. Step 6 finished in 42 ms. Step 7 finished in 49 ms. Step 8 finished in 56 ms. Step 9 finished in 63 ms. Step 10 finished in 70 ms. Step 11 finished in 77 ms. Step 12 finished in 84 ms. Step 13 finished in 91 ms. Step 14 finished in 98 ms. Step 15 finished in 105 ms. Step 16 finished in 112 ms. Step 17 finished in 119 ms. Step 18 finished in 126 ms. Step 19 finished in 133 ms. Step 20 finished in 140 ms. Step 21 finished in 147 ms. Step 22 finished in 154 ms. Step 23 finished in 161 ms. Step 24 finished in 168 ms. Step 25 finished in 175 ms. Step 26 finished in 182 ms. Step 27 finished in 189 ms. Step 28 finished in 196 ms. Step 29 finished in 203 ms. Step 30 finished in 210 ms. Step 31 finished in 217 ms. Step 32 finished in 224 ms. Step 33 finished in 231 ms. Step 34 finished in 238 ms. Step 35 finished in 245 ms. Step 36 finished in 252 ms. Step 37 finished in 259 ms. Step 38 finished in 266 ms. Step 39 finished in 273 ms. Step 40 finished in 280 ms. Step 41 finished in 287 ms. Step 42 finished in 294 ms. Step 43 finished in 301 ms. Step 44 finished in 308 ms. Step 45 finished in 315 ms. Step 46 finished in 322 ms. Step 47 finished in 329 ms. Step 48 finished in 336 ms. Step 49 finished in 343 ms. Step 50 finished in 350 ms. Step 51 finished in 357 ms. Step 52 finished in 364 ms. Step 53 finished in 371 ms. Step 54 finished in 378 ms. Step 55 finished in 385 ms. Step 56 finished in 392 ms. Step 57 finished in 399 ms. Step 58 finished in 406 ms. Step 59 finished in 413 ms. Step 60 finished in 420 ms. Step 61 finished in 427 ms. Step 62 finished in 434 ms. Step 63 finished in 441 ms. Step 64 finished in 448 ms. Step 65 finished in 455 ms. Step 66 finished in 462 ms. Step 67 finished in 469 ms. Step 68 finished in 476 ms. Step 69 finished in 483 ms. Step 70 finished in 490 ms. Step 71 finished in 497 ms. Step 72 finished in 504 ms. Step 73 finished in 511 ms. Step 74 finished in 518 ms. Step 75 finished in 525 ms. Step 76 finished in 532 ms. Step 77 finished in 539 ms. Step 78 finished in 546 ms. Step 79 finished in 553 ms."
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Both came back."
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Search two sources and read the log."
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_a",
+            "name": "search",
+            "input": {}
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_b",
+            "name": "logs",
+            "input": {}
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_a",
+            "content": "[{\"id\":0,\"title\":\"Result 0\",\"url\":\"https://example.com/0\"},{\"id\":1,\"title\":\"Result 1\",\"url\":\"https://example.com/1\"},{\"id\":2,\"title\":\"Result 2\",\"url\":\"https://example.com/2\"},{\"id\":3,\"title\":\"Result 3\",\"url\":\"https://example.com/3\"},{\"id\":4,\"title\":\"Result 4\",\"url\":\"https://example.com/4\"},{\"id\":5,\"title\":\"Result 5\",\"url\":\"https://example.com/5\"},{\"id\":6,\"title\":\"Result 6\",\"url\":\"https://example.com/6\"},{\"id\":7,\"title\":\"Result 7\",\"url\":\"https://example.com/7\"},\"[truncated: 22 of 30 items omitted]\"]"
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_b",
+            "content": [
+              {
+                "type": "text",
+                "text": "Step 0 finished in 0 ms. Step 1 finished in 7 ms. Step 2 finished in 14 ms. Step 3 finished in 21 ms. Step 4 finished in 28 ms. Step 5 finished in 35 ms. Step 6 finished in 42 ms. Step 7 finished in 49 ms. Step 8 finished in 56 ms. Step 9 finished in 63 ms. Step 10 finished in 70 ms. Step 11 finished in 77 ms. Step 12 finished in 84 ms. Step 13 finished in 91 ms. Step 14 finished in 98 ms. Step 15 finished in 105 ms. Step 16 finished in 112 ms. Step 17 finished in 119 ms. Step 18 finished in 126 ms. Step 19 finished in 133 ms. Step 20 finished in 140 ms. Step 21 finished in 147 ms. [truncated: 1624 of 2212 chars omitted]"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "Both came back."
+          }
+        ]
+      }
+    ],
+    "report": {
+      "budget": 400,
+      "counter": "chars",
+      "tokens_before": 1108,
+      "tokens_after": 387,
+      "messages_before": 3,
+      "messages_after": 3,
+      "changes": [
+        {
+          "action": "truncated",
+          "index": 2,
+          "block": 0,
+          "role": "user",
+          "kind": "json_array",
+          "kept": 8,
+          "total": 30,
+          "unit": "items",
+          "tokens_before": 1055,
+          "tokens_after": 334,
+          "reason": "over budget by 708 tokens; the cut is shared across tool results by size"
+        },
+        {
+          "action": "truncated",
+          "index": 2,
+          "block": 1,
+          "part": 0,
+          "role": "user",
+          "kind": "text",
+          "kept": 588,
+          "total": 2212,
+          "unit": "chars",
+          "tokens_before": 1055,
+          "tokens_after": 334,
+          "reason": "over budget by 708 tokens; the cut is shared across tool results by size"
+        }
+      ]
+    }
+  }
+}

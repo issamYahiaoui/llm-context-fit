@@ -56,6 +56,35 @@ BASE = [
     {"role": "user", "content": "What should we do?"},
 ]
 
+
+def tool_use(call_id: str, name: str = "search", text: str | None = None) -> dict[str, Any]:
+    blocks: list[dict[str, Any]] = [{"type": "text", "text": text}] if text else []
+    blocks.append({"type": "tool_use", "id": call_id, "name": name, "input": {}})
+    return {"role": "assistant", "content": blocks}
+
+
+def tool_result(call_id: str, content: Any, as_parts: bool = False) -> dict[str, Any]:
+    text = content if isinstance(content, str) else json.dumps(content, separators=(",", ":"))
+    body: Any = [{"type": "text", "text": text}] if as_parts else text
+    return {"type": "tool_result", "tool_use_id": call_id, "content": body}
+
+
+def results(*blocks: dict[str, Any]) -> dict[str, Any]:
+    return {"role": "user", "content": list(blocks)}
+
+
+ANTHROPIC = [
+    {"role": "user", "content": "Find results about structural truncation."},
+    tool_use("toolu_1", text="Searching."),
+    results(tool_result("toolu_1", ROWS)),
+    {"role": "assistant", "content": "I found forty results. The first three look relevant."},
+    {"role": "user", "content": "Open the issue about cut JSON."},
+    tool_use("toolu_2", "get_issue"),
+    results(tool_result("toolu_2", ISSUE, as_parts=True)),
+    {"role": "assistant", "content": "Issue 42 says cut JSON breaks the parser."},
+    {"role": "user", "content": "What should we do?"},
+]
+
 VECTORS: list[dict[str, Any]] = [
     {"name": "fits_unchanged", "budget": 100000, "input": BASE},
     {"name": "json_array_cut_by_items", "budget": 900, "input": BASE},
@@ -155,6 +184,33 @@ VECTORS: list[dict[str, Any]] = [
             {"role": "user", "content": "要約して"},
             call("c1", "read"),
             tool("c1", "これは長い文書です。" * 40 + " Ende des Textes. Fin du texte!"),
+        ],
+    },
+    {"name": "anthropic_tool_result_cut", "budget": 700, "input": ANTHROPIC},
+    {
+        "name": "anthropic_tool_use_pair_dropped",
+        "budget": 600,
+        "policy": {"strategies": ["drop_oldest"]},
+        "input": ANTHROPIC,
+    },
+    {
+        "name": "anthropic_parallel_results_evenly",
+        "budget": 400,
+        "policy": {"strategies": ["truncate_tool_results_evenly", "drop_oldest"]},
+        "input": [
+            {"role": "user", "content": "Search two sources and read the log."},
+            {
+                "role": "assistant",
+                "content": [
+                    {"type": "tool_use", "id": "toolu_a", "name": "search", "input": {}},
+                    {"type": "tool_use", "id": "toolu_b", "name": "logs", "input": {}},
+                ],
+            },
+            results(
+                tool_result("toolu_a", ROWS[:30]),
+                tool_result("toolu_b", LOG, as_parts=True),
+                {"type": "text", "text": "Both came back."},
+            ),
         ],
     },
     {"name": "custom_counter_json_array", "budget": 3600, "counter": "len", "input": BASE},
