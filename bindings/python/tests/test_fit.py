@@ -39,6 +39,30 @@ def test_cuts_json_tool_result_by_whole_items(conversation: Conversation) -> Non
     assert (change.kind, change.total, change.unit) == ("json_array", 60, "items")
 
 
+def test_cuts_inside_an_anthropic_tool_result_block() -> None:
+    rows = json.dumps([{"id": i, "title": f"Result number {i}"} for i in range(60)])
+    messages: Conversation = [
+        {"role": "user", "content": "Search."},
+        {
+            "role": "assistant",
+            "content": [{"type": "tool_use", "id": "toolu_1", "name": "search", "input": {}}],
+        },
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": rows}],
+        },
+        {"role": "user", "content": "Summarise the top three."},
+    ]
+    before = fit(messages, 100_000, counter="chars").report.tokens_before
+    result = fit(messages, before - 300, counter="chars")
+    block = result.messages[2]["content"][0]
+    assert block["tool_use_id"] == "toolu_1"
+    assert json.loads(block["content"])[-1].endswith("of 60 items omitted]")
+    (change,) = result.report.changes
+    assert isinstance(change, Truncated)
+    assert (change.index, change.block, change.part) == (2, 0, None)
+
+
 def test_drop_oldest_keeps_pins(conversation: Conversation) -> None:
     policy = Policy(strategies=(Strategy.DROP_OLDEST,))
     result = fit(conversation, 30, policy, counter="chars")

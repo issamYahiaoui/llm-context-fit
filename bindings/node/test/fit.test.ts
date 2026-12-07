@@ -43,6 +43,22 @@ describe("fit", () => {
     expect(result.report.changes[0]).toMatchObject({ action: "truncated", kind: "json_array", total: 60 });
   });
 
+  it("cuts inside an Anthropic tool_result block", () => {
+    const messages: Message[] = [
+      { role: "user", content: "Search." },
+      { role: "assistant", content: [{ type: "tool_use", id: "toolu_1", name: "search", input: {} }] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: JSON.stringify(rows) }] },
+      { role: "user", content: "Summarise the top three." },
+    ];
+    const before = fit(messages, 100_000, {}, { counter: "chars" }).report.tokens_before;
+    const result = fit(messages, before - 300, {}, { counter: "chars" });
+    const blocks = result.messages[2]?.content as { tool_use_id: string; content: string }[];
+    expect(blocks[0]?.tool_use_id).toBe("toolu_1");
+    const cut = JSON.parse(blocks[0]?.content ?? "") as unknown[];
+    expect(cut.at(-1)).toMatch(/of 60 items omitted\]$/);
+    expect(result.report.changes).toEqual([expect.objectContaining({ action: "truncated", index: 2, block: 0 })]);
+  });
+
   it("drops oldest messages but keeps pins", () => {
     const result = fit(conversation, 30, { strategies: ["drop_oldest"] }, { counter: "chars" });
     expect(result.messages.map((m) => m.role)).toEqual(["system", "user"]);

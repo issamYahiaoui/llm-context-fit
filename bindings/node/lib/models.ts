@@ -51,6 +51,10 @@ export type Message = z.infer<typeof MessageSchema>;
 const TruncatedSchema = z.strictObject({
   action: z.literal("truncated"),
   index: count,
+  /** Position of the Anthropic `tool_result` block in the message's content, when one was cut. */
+  block: count.optional(),
+  /** Position of the text part inside that block, when its content is a list. */
+  part: count.optional(),
   role: z.string(),
   kind: z.enum(["json_array", "json_object", "json_compacted", "text"]),
   kept: count,

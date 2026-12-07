@@ -50,10 +50,14 @@ class _Change(BaseModel):
 
 
 class Truncated(_Change):
-    """A message's content was cut."""
+    """A message's content was cut. Token counts are for the whole message."""
 
     action: Literal["truncated"] = "truncated"
     index: int
+    block: int | None = None
+    """Position of the Anthropic `tool_result` block in the message's content, when one was cut."""
+    part: int | None = None
+    """Position of the text part inside that block, when its content is a list."""
     role: str
     kind: Literal["json_array", "json_object", "json_compacted", "text"]
     kept: int

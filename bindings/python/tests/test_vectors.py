@@ -38,4 +38,4 @@ def test_vector(vector: dict[str, Any]) -> None:
         return
     result = run()
     assert result.messages == expected["messages"]
-    assert result.report.model_dump(mode="json") == expected["report"]
+    assert result.report.model_dump(mode="json", exclude_none=True) == expected["report"]

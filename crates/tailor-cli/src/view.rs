@@ -60,8 +60,24 @@ pub fn render(report: &Report, color: bool) -> String {
 
 fn row(change: &Change, s: &Style) -> (String, String, String, String, String, String) {
     match change {
-        Change::Truncated { index, role, kind, kept, total, unit, tokens_before, tokens_after, reason } => (
-            format!("#{index}"),
+        Change::Truncated {
+            index,
+            block,
+            part,
+            role,
+            kind,
+            kept,
+            total,
+            unit,
+            tokens_before,
+            tokens_after,
+            reason,
+        } => (
+            match (block, part) {
+                (Some(b), Some(p)) => format!("#{index}.{b}.{p}"),
+                (Some(b), None) => format!("#{index}.{b}"),
+                _ => format!("#{index}"),
+            },
             role.clone(),
             s.paint(YELLOW, &format!("{:<11}", "truncated")),
             format!("{} → {}", thousands(*tokens_before), thousands(*tokens_after)),

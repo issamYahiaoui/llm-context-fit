@@ -1,6 +1,7 @@
 //! Property tests for the three guarantees in the spec:
 //! output never exceeds the budget, pinned messages are never dropped or changed,
-//! and truncated JSON always parses.
+//! and truncated JSON always parses. Each runs on conversations in the OpenAI format and in
+//! the Anthropic format (`tool_use` and `tool_result` content blocks).
 
 use proptest::prelude::*;
 use serde_json::{Map, Value, json};
@@ -50,8 +51,27 @@ fn turn() -> impl proptest::strategy::Strategy<Value = Turn> {
     ]
 }
 
+#[derive(Debug, Clone, Copy)]
+enum Format {
+    OpenAi,
+    Anthropic,
+}
+
+/// Anthropic tool results: string content, or a list holding one text part.
+fn anthropic_results(t: usize, results: Vec<String>) -> Value {
+    let blocks: Vec<Value> = results
+        .into_iter()
+        .enumerate()
+        .map(|(r, text)| {
+            let content = if r % 2 == 0 { json!(text) } else { json!([{"type": "text", "text": text}]) };
+            json!({"type": "tool_result", "tool_use_id": format!("c{t}_{r}"), "content": content})
+        })
+        .collect();
+    json!({"role": "user", "content": blocks})
+}
+
 /// Builds a conversation; every message carries a unique `id` field so it can be traced.
-fn build(system: bool, turns: Vec<Turn>) -> Vec<Message> {
+fn build(format: Format, system: bool, turns: Vec<Turn>) -> Vec<Message> {
     let mut out: Vec<Value> = Vec::new();
     if system {
         out.push(json!({"role": "system", "content": "Be brief."}));
@@ -60,6 +80,13 @@ fn build(system: bool, turns: Vec<Turn>) -> Vec<Message> {
         match turn {
             Turn::User(text, pinned) => out.push(json!({"role": "user", "content": text, "pinned": pinned})),
             Turn::Assistant(text) => out.push(json!({"role": "assistant", "content": text})),
+            Turn::Tools(results) if matches!(format, Format::Anthropic) => {
+                let uses: Vec<Value> = (0..results.len())
+                    .map(|r| json!({"type": "tool_use", "id": format!("c{t}_{r}"), "name": "f", "input": {}}))
+                    .collect();
+                out.push(json!({"role": "assistant", "content": uses}));
+                out.push(anthropic_results(t, results));
+            }
             Turn::Tools(results) => {
                 let calls: Vec<Value> = (0..results.len())
                     .map(|r| json!({"id": format!("c{t}_{r}"), "type": "function", "function": {"name": "f", "arguments": "{}"}}))
@@ -82,7 +109,7 @@ fn id(m: &Message) -> u64 {
 }
 
 fn is_pinned(policy: &Policy, input: &[Message], i: usize) -> bool {
-    let last_user = input.iter().rposition(|m| m.role == "user");
+    let last_user = input.iter().rposition(|m| m.role == "user" && !m.is_tool_result());
     input[i].pinned
         || (policy.pin_system && input[i].role == "system")
         || (policy.pin_last_user && Some(i) == last_user)
@@ -96,6 +123,24 @@ fn pinned_floor(policy: &Policy, input: &[Message], counter: &dyn TokenCounter) 
             .filter(|g| g.clone().any(|i| is_pinned(policy, input, i)))
             .flat_map(|g| g.map(|i| input[i].tokens(counter)))
             .sum::<usize>()
+}
+
+/// The call ids a tool result answers, in either format.
+fn result_ids(m: &Message) -> Vec<String> {
+    match &m.tool_call_id {
+        Some(id) => vec![id.clone()],
+        None => m
+            .content
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|b| b.get("tool_use_id")?.as_str().map(str::to_owned))
+            .collect(),
+    }
+}
+
+fn formats() -> impl proptest::strategy::Strategy<Value = Format> {
+    prop_oneof![Just(Format::OpenAi), Just(Format::Anthropic)]
 }
 
 struct Echo;
@@ -157,22 +202,29 @@ fn check(
             }
             for m in out.messages.iter().filter(|m| m.is_tool_result()) {
                 let original = &input[id(m) as usize];
-                let was_container = serde_json::from_str::<Value>(original.text().unwrap())
-                    .is_ok_and(|v| v.is_array() || v.is_object());
-                if was_container {
-                    prop_assert!(
-                        serde_json::from_str::<Value>(m.text().unwrap()).is_ok(),
-                        "cut JSON does not parse: {}",
-                        m.text().unwrap()
-                    );
+                for ((path, before), (_, after)) in original.tool_result_texts().into_iter().zip(m.tool_result_texts())
+                {
+                    let was_container =
+                        serde_json::from_str::<Value>(before).is_ok_and(|v| v.is_array() || v.is_object());
+                    if was_container {
+                        prop_assert!(
+                            serde_json::from_str::<Value>(after).is_ok(),
+                            "cut JSON at {path:?} does not parse: {after}"
+                        );
+                    }
                 }
             }
             // Every tool result still follows the call that produced it.
             for (pos, m) in out.messages.iter().enumerate().filter(|(_, m)| m.is_tool_result()) {
-                let call_id = m.tool_call_id.as_deref().unwrap();
                 let caller = out.messages[..pos].iter().rev().find(|p| !p.is_tool_result());
-                let calls = caller.and_then(|c| c.tool_calls.as_ref()).map(Value::to_string).unwrap_or_default();
-                prop_assert!(calls.contains(call_id), "tool result {call_id} lost its call");
+                let calls = caller
+                    .map(|c| {
+                        format!("{}{}", c.tool_calls.as_ref().map(Value::to_string).unwrap_or_default(), c.content)
+                    })
+                    .unwrap_or_default();
+                for call_id in result_ids(m) {
+                    prop_assert!(calls.contains(&call_id), "tool result {call_id} lost its call");
+                }
             }
         }
         Err(FitError::BudgetUnreachable { reached, .. }) => {
@@ -190,17 +242,18 @@ fn check(
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(512))]
+    #![proptest_config(ProptestConfig::with_cases(1024))]
 
     #[test]
     fn guarantees_hold_with_char_estimate(
+        format in formats(),
         system in any::<bool>(),
         turns in prop::collection::vec(turn(), 1..14),
         share in 0.0f64..1.2,
         policy in policies(),
         summarise in any::<bool>(),
     ) {
-        check(build(system, turns), share, policy, summarise, &CharEstimate)?;
+        check(build(format, system, turns), share, policy, summarise, &CharEstimate)?;
     }
 }
 
@@ -210,6 +263,7 @@ proptest! {
 
     #[test]
     fn guarantees_hold_with_o200k(
+        format in formats(),
         system in any::<bool>(),
         turns in prop::collection::vec(turn(), 1..10),
         share in 0.0f64..1.2,
@@ -217,6 +271,6 @@ proptest! {
         summarise in any::<bool>(),
     ) {
         let counter = tailor_core::Tiktoken::new(tailor_core::Encoding::O200kBase);
-        check(build(system, turns), share, policy, summarise, &counter)?;
+        check(build(format, system, turns), share, policy, summarise, &counter)?;
     }
 }

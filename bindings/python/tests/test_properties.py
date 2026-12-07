@@ -71,7 +71,9 @@ def test_guarantees_and_parity(
         messages, budget, reference.Policy(tool_result_max_tokens=cap), reference.chars
     )
     assert ref_messages == result.messages
-    assert {**ref_report, "counter": "chars"} == result.report.model_dump(mode="json")
+    assert {**ref_report, "counter": "chars"} == result.report.model_dump(
+        mode="json", exclude_none=True
+    )
 
 
 @settings(max_examples=200, deadline=None)
