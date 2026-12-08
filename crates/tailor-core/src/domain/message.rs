@@ -201,6 +201,11 @@ pub fn to_json(messages: &[Message]) -> String {
     serde_json::to_string(messages).expect("plain data always serialises")
 }
 
+/// Converts messages into a JSON array value.
+pub fn to_value(messages: &[Message]) -> Value {
+    serde_json::to_value(messages).expect("plain data always converts")
+}
+
 /// Splits messages into groups that must be kept or removed together: an assistant
 /// message that calls tools plus the tool results that follow it. Every other message
 /// is a group of one. Returns index ranges into `messages`.

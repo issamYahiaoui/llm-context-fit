@@ -45,7 +45,7 @@ const { messages, report } = fit(conversation, 8000, { tool_result_max_tokens: 1
 ## Headline number
 
 <!-- HEADLINE:START -->
-Fitting a 1,000-message agent conversation to a quarter of its size takes the Rust core **24.6 ms** at p50 with exact o200k counts (5.8 ms with the character estimate). Called from Python it is **3.4× faster** than the same algorithm in pure Python, which produces identical output on every test vector. 30 runs after warm-up on Intel(R) Xeon(R) Processor @ 2.10GHz, commit `b144446`, 2026-12-01. Reproduce with `make bench`.
+Fitting a 1,000-message agent conversation to a quarter of its size takes the Rust core **34.6 ms** at p50 with exact o200k counts (12.2 ms with the character estimate). Called from Python it is **5.8× faster** than the same algorithm in pure Python, which produces identical output on every test vector. 30 runs after warm-up on Intel(R) Xeon(R) Processor @ 2.10GHz, commit `735d070`, 2026-12-08. Reproduce with `make bench`.
 <!-- HEADLINE:END -->
 
 ## By the numbers
@@ -53,18 +53,18 @@ Fitting a 1,000-message agent conversation to a quarter of its size takes the Ru
 <!-- STATS:START -->
 | Metric | Value | How it was measured |
 |---|---|---|
-| Source lines | Rust 1,912 · Python 190 · TypeScript 207 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
-| Test lines | Rust 604 · Python 310 · TypeScript 265 | `tokei` over the test directories |
-| Tests | 157 (Rust 64 · Python 55 · TypeScript 38) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
-| Line coverage | 94.1% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
-| Test suite wall time | 7.4 s | all three suites, release build, commit `e4f9554`, 2026-12-07 |
+| Source lines | Rust 2,089 · Python 182 · TypeScript 207 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Test lines | Rust 621 · Python 377 · TypeScript 265 | `tokei` over the test directories |
+| Tests | 170 (Rust 65 · Python 67 · TypeScript 38) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Line coverage | 94.2% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
+| Test suite wall time | 10.1 s | all three suites, release build, commit `735d070`, 2026-12-08 |
 | Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
 | Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
-| Fit 1k messages, Rust core | p50 5.8 ms · p95 6.4 ms (chars) · p50 24.6 ms · p95 36.7 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.10GHz, commit `b144446`, 2026-12-01 |
-| Fit 1k messages, from Python | p50 11.4 ms · p95 17.5 ms (chars) | includes JSON in and out of the binding |
-| Pure-Python equivalent | p50 39.3 ms · p95 63.2 ms (chars) | `bench/reference.py`, same algorithm, same output on every test vector |
-| Speed-up over pure Python | 3.4× at p50 | binding vs `bench/reference.py`, both called from Python |
-| Summariser overhead | p50 7.7 ms beyond a fake with a fixed 5 ms delay | fit time with the fake minus its delay |
+| Fit 1k messages, Rust core | p50 12.2 ms · p95 13.3 ms (chars) · p50 34.6 ms · p95 49.3 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.10GHz, commit `735d070`, 2026-12-08 |
+| Fit 1k messages, from Python | p50 10.3 ms · p95 10.8 ms (chars) | includes converting messages in and out of the binding |
+| Pure-Python equivalent | p50 59.8 ms · p95 79.2 ms (chars) | `bench/reference.py`, same algorithm, same output on every test vector |
+| Speed-up over pure Python | 5.8× at p50 | binding vs `bench/reference.py`, both called from Python |
+| Summariser overhead | p50 4.2 ms beyond a fake with a fixed 5 ms delay | fit time with the fake minus its delay |
 
 Raw data: [`bench/results/stats.json`](bench/results/stats.json), [`bench/results/bench.json`](bench/results/bench.json).
 <!-- STATS:END -->
@@ -165,8 +165,9 @@ slow counter makes `fit` slow: cache it if you count the same text often.
 
 - **One Rust core, JSON at the boundary** ([ADR 1](docs/adr/0001-rust-core-with-json-boundary.md)).
   Python and Node call the same function; unknown message fields, key order and number
-  literals survive exactly. The cost is a JSON round trip, which is about as long as the fit
-  itself when called from Python.
+  literals survive exactly. Python hands its dicts to Rust directly, with no JSON text in
+  between: a call runs 24% fewer instructions with the chars counter and 6.5% fewer with
+  o200k. Node passes JSON text, which V8 writes and reads in about a tenth of a call.
 - **Cut whole records, oldest first** ([ADR 2](docs/adr/0002-structural-truncation-and-strategy-order.md)).
   By default older tool results are cut before newer ones, which can leave an old result as a
   stub; the report shows exactly that. `truncate_tool_results_evenly` shares the cut by size
