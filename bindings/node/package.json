@@ -1,6 +1,6 @@
 {
   "name": "llm-context-fit",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Fit a conversation into a token budget without breaking it.",
   "license": "MIT",
   "type": "module",

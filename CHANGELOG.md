@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.6.0...v0.7.0) (2026-12-08)
+
+### Features
+
+* **core:** accept and return parsed JSON values ([6ade971](https://github.com/issamYahiaoui/llm-context-fit/commit/6ade9715ed99d6a2e6351254676ab12a45a797d9))
+
+### Performance Improvements
+
+* **python:** pass messages to Rust as Python objects ([6cbd7d5](https://github.com/issamYahiaoui/llm-context-fit/commit/6cbd7d52f92e03b879833a4b3eeceebc33e141b2))
+
 ## [0.6.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.5.1...v0.6.0) (2026-12-07)
 
 ### Features
