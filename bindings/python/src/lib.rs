@@ -1,11 +1,15 @@
 //! Native module behind the `llm_context_fit` Python package.
-//! The Python layer validates with Pydantic and calls `fit_json`.
+//! The Python layer validates with Pydantic and calls `fit`. Messages cross as Python
+//! objects, converted in `convert`, so no JSON text is written or parsed on the way.
+
+mod convert;
 
 use std::cell::RefCell;
 
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
+use serde_json::Value;
 use tailor_core::{FitError, Message, Summarizer, TokenCounter};
 
 create_exception!(_native, TailorError, PyException, "Base class for every error raised by fit.");
@@ -21,7 +25,7 @@ create_exception!(_native, UnknownCounterError, TailorError, "The token counter 
 create_exception!(_native, SummarizerError, TailorError, "The summariser callback failed.");
 create_exception!(_native, CounterError, TailorError, "The token counter callback failed.");
 
-/// Calls a Python callable `(messages_json: str, max_tokens: int) -> str`.
+/// Calls a Python callable `(messages: list[dict], max_tokens: int) -> str`.
 /// A Python exception is kept so it can be re-raised as the cause.
 struct PySummarizer<'py> {
     callback: Bound<'py, PyAny>,
@@ -30,8 +34,11 @@ struct PySummarizer<'py> {
 
 impl Summarizer for PySummarizer<'_> {
     fn summarize(&self, messages: &[Message], max_tokens: usize) -> Result<String, String> {
-        let json = serde_json_string(messages);
-        let result = self.callback.call1((json, max_tokens)).and_then(|r| r.extract::<String>());
+        let py = self.callback.py();
+        let value = tailor_core::domain::message::to_value(messages);
+        let result = convert::to_python(py, &value)
+            .and_then(|list| self.callback.call1((list, max_tokens)))
+            .and_then(|r| r.extract::<String>());
         result.map_err(|err| {
             let text = err.to_string();
             *self.raised.borrow_mut() = Some(err);
@@ -41,7 +48,7 @@ impl Summarizer for PySummarizer<'_> {
 }
 
 /// Calls a Python callable `(text: str) -> int`. The first exception is kept, later calls
-/// return 0, and `fit_json` raises it once the fit returns.
+/// return 0, and `fit` raises it once the fit returns.
 struct PyCounter<'py> {
     callback: Bound<'py, PyAny>,
     raised: RefCell<Option<PyErr>>,
@@ -66,10 +73,6 @@ impl TokenCounter for PyCounter<'_> {
     }
 }
 
-fn serde_json_string(messages: &[Message]) -> String {
-    tailor_core::domain::message::to_json(messages)
-}
-
 fn to_py_err(py: Python<'_>, err: FitError, cause: Option<PyErr>) -> PyErr {
     let text = err.to_string();
     let py_err = match err {
@@ -84,31 +87,51 @@ fn to_py_err(py: Python<'_>, err: FitError, cause: Option<PyErr>) -> PyErr {
     py_err
 }
 
-/// Fits a JSON list of messages into `budget` tokens. Returns `(messages_json, report_json)`.
+/// Fits a list of message dicts into `budget` tokens. Returns `(messages, report_json)`.
 /// `count`, when given, replaces the named `counter`.
 #[pyfunction]
-#[pyo3(signature = (messages_json, budget, policy_json=None, counter="o200k", summarize=None, count=None))]
-fn fit_json(
+#[pyo3(signature = (messages, budget, policy_json=None, counter="o200k", summarize=None, count=None))]
+fn fit<'py>(
+    py: Python<'py>,
+    messages: &Bound<'py, PyAny>,
+    budget: usize,
+    policy_json: Option<&str>,
+    counter: &str,
+    summarize: Option<Bound<'py, PyAny>>,
+    count: Option<Bound<'py, PyAny>>,
+) -> PyResult<(Bound<'py, PyAny>, String)> {
+    let messages =
+        convert::to_value(messages).map_err(|e| to_py_err(py, FitError::InvalidInput(e.to_string()), None))?;
+    let (fitted, report) = fit_value(py, messages, budget, policy_json, counter, summarize, count)?;
+    Ok((convert::to_python(py, &fitted)?, report))
+}
+
+/// Runs the fit. Without callbacks it runs with the interpreter released.
+fn fit_value(
     py: Python<'_>,
-    messages_json: &str,
+    messages: Value,
     budget: usize,
     policy_json: Option<&str>,
     counter: &str,
     summarize: Option<Bound<'_, PyAny>>,
     count: Option<Bound<'_, PyAny>>,
-) -> PyResult<(String, String)> {
+) -> PyResult<(Value, String)> {
     if summarize.is_none() && count.is_none() {
+        let named = tailor_core::counter_by_name(counter).map_err(|e| to_py_err(py, e, None))?;
         return py
-            .detach(|| tailor_core::fit_json(messages_json, budget, policy_json, counter, None))
+            .detach(|| tailor_core::fit_value_with_counter(messages, budget, policy_json, named.as_ref(), None))
             .map_err(|e| to_py_err(py, e, None));
     }
     let summarizer = summarize.map(|callback| PySummarizer { callback, raised: RefCell::new(None) });
     let as_summarizer = summarizer.as_ref().map(|s| s as &dyn Summarizer);
     let result = match count {
-        None => tailor_core::fit_json(messages_json, budget, policy_json, counter, as_summarizer),
+        None => {
+            let named = tailor_core::counter_by_name(counter).map_err(|e| to_py_err(py, e, None))?;
+            tailor_core::fit_value_with_counter(messages, budget, policy_json, named.as_ref(), as_summarizer)
+        }
         Some(callback) => {
             let custom = PyCounter { callback, raised: RefCell::new(None) };
-            let result = tailor_core::fit_json_with_counter(messages_json, budget, policy_json, &custom, as_summarizer);
+            let result = tailor_core::fit_value_with_counter(messages, budget, policy_json, &custom, as_summarizer);
             if let Some(err) = custom.raised.take() {
                 let failed = FitError::CounterFailed(err.to_string());
                 return Err(to_py_err(py, failed, Some(err)));
@@ -129,7 +152,7 @@ fn count_tokens(py: Python<'_>, text: &str, counter: &str) -> PyResult<usize> {
 
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(fit_json, m)?)?;
+    m.add_function(wrap_pyfunction!(fit, m)?)?;
     m.add_function(wrap_pyfunction!(count_tokens, m)?)?;
     let py = m.py();
     m.add("TailorError", py.get_type::<TailorError>())?;

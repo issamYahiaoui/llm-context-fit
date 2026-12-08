@@ -1,6 +1,5 @@
 """The public `fit` function: Pydantic at the edge, Rust underneath."""
 
-import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -43,20 +42,9 @@ def fit(
     if budget < 0:
         raise ValueError("budget must not be negative")
     policy_json = (policy or Policy()).model_dump_json()
-    callback: Callable[[str, int], str] | None = None
-    if summarize is not None:
-        user_fn = summarize
-
-        def call_user(messages_json: str, max_tokens: int) -> str:
-            return user_fn(json.loads(messages_json), max_tokens)
-
-        callback = call_user
-
     name, count = ("o200k", counter) if callable(counter) else (counter, None)
-    out_messages, report = _native.fit_json(
-        json.dumps(list(messages)), budget, policy_json, name, callback, count
-    )
-    return FitResult(messages=json.loads(out_messages), report=Report.model_validate_json(report))
+    out_messages, report = _native.fit(list(messages), budget, policy_json, name, summarize, count)
+    return FitResult(messages=out_messages, report=Report.model_validate_json(report))
 
 
 def count_tokens(text: str, counter: Counter = "o200k") -> int:
