@@ -572,6 +572,7 @@ name = "llm-context-fit-python"
 version = "0.6.0"
 dependencies = [
  "pyo3",
+ "serde_json",
  "tailor-core",
 ]
 

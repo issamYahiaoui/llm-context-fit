@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use tailor_core::domain::message::conversation_tokens;
 use tailor_core::{
     Change, CharEstimate, FitError, Message, Policy, Strategy, Summarizer, TruncationKind, fit, fit_json,
+    fit_value_with_counter,
 };
 
 fn msgs(value: Value) -> Vec<Message> {
@@ -158,6 +159,23 @@ fn json_entry_point_round_trips() {
     assert_eq!(report["counter"], "chars");
     assert!(matches!(fit_json("{", 1, None, "chars", None), Err(FitError::InvalidInput(_))));
     assert!(matches!(fit_json("[]", 1, None, "nope", None), Err(FitError::UnknownCounter(_))));
+}
+
+#[test]
+fn value_entry_point_matches_the_json_one() {
+    let input = serde_json::to_string(&conversation()).unwrap();
+    let policy = Some(r#"{"strategies": ["drop_oldest"]}"#);
+    let (json_messages, json_report) = fit_json(&input, 200, policy, "chars", None).unwrap();
+    let value: Value = serde_json::from_str(&input).unwrap();
+    let (messages, report) = fit_value_with_counter(value, 200, policy, &CharEstimate, None).unwrap();
+    assert_eq!(messages, serde_json::from_str::<Value>(&json_messages).unwrap());
+    assert_eq!(report, json_report);
+    let huge: Value =
+        serde_json::from_str(r#"[{"role": "user", "content": "hi", "n": 1180591620717411303424}]"#).unwrap();
+    let (kept, _) = fit_value_with_counter(huge.clone(), 1000, None, &CharEstimate, None).unwrap();
+    assert_eq!(kept.to_string(), huge.to_string());
+    let not_messages = fit_value_with_counter(json!({"role": "user"}), 1, None, &CharEstimate, None);
+    assert!(matches!(not_messages, Err(FitError::InvalidInput(_))));
 }
 
 fn three_results() -> Vec<Message> {
