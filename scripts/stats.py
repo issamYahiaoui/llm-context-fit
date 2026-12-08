@@ -208,7 +208,7 @@ def render(stats: dict[str, Any], bench: dict[str, Any]) -> str:
         (
             "Fit 1k messages, from Python",
             f"p50 {ms(b['python_binding_chars']['p50_us'])} · p95 {ms(b['python_binding_chars']['p95_us'])} (chars)",
-            "includes JSON in and out of the binding",
+            "includes converting messages in and out of the binding",
         ),
         (
             "Pure-Python equivalent",
