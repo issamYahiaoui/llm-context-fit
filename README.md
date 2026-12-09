@@ -26,6 +26,19 @@ git clone https://github.com/issamYahiaoui/llm-context-fit && cd llm-context-fit
 docker compose up    # or: cargo run --release -p tailor-cli -- examples/agent-session.json --budget 12000
 ```
 
+Prebuilt packages for Linux x64 (glibc 2.17+), macOS arm64 and Windows x64 are attached to
+every [release](https://github.com/issamYahiaoui/llm-context-fit/releases): one Python wheel
+per platform (any CPython 3.12+) and one npm tarball that carries all three Node addons.
+Nothing is published to PyPI or npm yet, so install from the release files:
+
+```sh
+gh release download --repo issamYahiaoui/llm-context-fit --pattern '*.whl' --pattern '*.tgz' --dir tailor
+pip install tailor/*manylinux*.whl            # or *macosx*.whl, *win_amd64.whl
+npm install ./tailor/llm-context-fit-*.tgz     # Node 22+, all three platforms
+```
+
+On other platforms, `make python` and `make node` build from source (Rust stable, uv, pnpm).
+
 From code, the same core:
 
 ```python

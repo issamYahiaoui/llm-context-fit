@@ -1,0 +1,182 @@
+name: Packages
+
+# Builds the Python wheels and the Node addons for Linux x64, macOS arm64 and Windows x64,
+# installs each one on its own platform and runs the shared test vectors through it, then
+# packs one npm tarball that carries all three addons. Runs on every pull request so a broken
+# platform shows up before merge; the release workflow calls it with a tag to attach the
+# files to that GitHub release. Nothing is published to a registry.
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to build and attach the files to
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ inputs.tag || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build and test ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            # A glibc 2.17 toolchain, so the addon loads on older distributions too.
+            napi-flags: --use-napi-cross
+          - name: macos-arm64
+            os: macos-15
+            target: aarch64-apple-darwin
+            napi-flags: ""
+          - name: windows-x64
+            os: windows-2025
+            target: x86_64-pc-windows-msvc
+            napi-flags: ""
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: packages-${{ matrix.target }}
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Created here so the runner user owns it: on Linux the wheel is built in a container
+      # running as root, and a folder it created would be read-only for the steps after it.
+      - name: Output folder
+        run: mkdir -p out
+      - name: Build the wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: bindings/python
+          target: ${{ matrix.target }}
+          manylinux: "2_28"
+          args: --release --strip --out ../../out
+      - name: Install the wheel and run the shared vectors through it
+        working-directory: bindings/python
+        run: |
+          wheel="$(ls ../../out/*.whl)"
+          run() { uv run --isolated --no-project --python 3.12 --with "$wheel" --with pytest -- "$@"; }
+          run python -c "import llm_context_fit, sys; f = llm_context_fit.__file__; print(f); sys.exit('site-packages' not in f)"
+          run python -m pytest -q -p no:cacheprovider tests/test_vectors.py
+
+      - name: Build the Node addon
+        working-directory: bindings/node
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec napi build --platform --release --strip --target ${{ matrix.target }} \
+            ${{ matrix.napi-flags }} --output-dir native --no-js --dts index.d.cts
+          git checkout -- native/index.d.cts
+          cp native/*.node ../../out/
+      - name: Load the addon through the committed loader and run the shared vectors
+        working-directory: bindings/node
+        run: pnpm exec vitest run test/vectors.test.ts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.name }}
+          path: out/
+          if-no-files-found: error
+
+  npm-tarball:
+    name: Pack the npm tarball
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: packages-*
+          path: out
+          merge-multiple: true
+      - name: Pack the TypeScript build with the three addons
+        working-directory: bindings/node
+        run: |
+          cp ../../out/*.node native/
+          pnpm install --frozen-lockfile
+          pnpm exec tsc -p tsconfig.build.json
+          pnpm pack --pack-destination ../../out
+          tarball="$(ls ../../out/*.tgz)"
+          count="$(tar -tzf "$tarball" | grep -c '\.node$')"
+          test "$count" = 3 || { echo "::error::expected 3 addons in $tarball, found $count"; exit 1; }
+      - name: Install the tarball into an empty project and fit a conversation
+        run: |
+          tarball="$(realpath out/*.tgz)"
+          mkdir -p "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund "$tarball"
+          node --input-type=module -e '
+            import { fit } from "llm-context-fit";
+            const big = JSON.stringify(Array.from({ length: 200 }, (_, id) => ({ id })));
+            const messages = [
+              { role: "user", content: "Search." },
+              { role: "tool", tool_call_id: "c1", content: big },
+            ];
+            const { messages: out, report } = fit(messages, 300, { tool_result_max_tokens: 100 });
+            if (report.changes.length === 0) throw new Error("nothing was cut");
+            JSON.parse(out[1].content);
+            console.log(report.tokens_before, "->", report.tokens_after);
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-npm
+          path: out/*.tgz
+          if-no-files-found: error
+
+  attach:
+    name: Attach to the release
+    if: inputs.tag != ''
+    needs: [build, npm-tarball]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: packages-*
+          path: out
+          merge-multiple: true
+      - name: Upload the wheels, addons and tarball
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          ls -la out
+          gh release upload "$TAG" out/* --clobber --repo "$GITHUB_REPOSITORY"

@@ -1,8 +1,8 @@
 name: Release
 
 # Runs only after CI has passed on main. Cuts a release with semantic-release, regenerates
-# the demo and the walkthrough, then deploys the site and playground to Cloudflare and
-# smoke-tests both in a browser.
+# the demo and the walkthrough, attaches prebuilt wheels and Node addons to the release, then
+# deploys the site and playground to Cloudflare and smoke-tests both in a browser.
 on:
   workflow_run:
     workflows: [CI]
@@ -80,6 +80,16 @@ jobs:
           else
             echo "released=false" >> "$GITHUB_OUTPUT"
           fi
+
+  packages:
+    name: Wheels and Node addons
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: v${{ needs.release.outputs.version }}
 
   deploy:
     needs: release

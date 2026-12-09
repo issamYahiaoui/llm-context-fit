@@ -62,7 +62,9 @@
           "Cargo.toml",
           "Cargo.lock",
           "bindings/python/pyproject.toml",
+          "bindings/python/uv.lock",
           "bindings/node/package.json",
+          "bindings/node/native/index.cjs",
           "assets/demo.gif",
           "assets/demo.png",
           "docs/walkthrough.mp4"
