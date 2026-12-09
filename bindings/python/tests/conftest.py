@@ -9,7 +9,7 @@ VECTORS = sorted((ROOT / "tests" / "vectors").glob("*.json"))
 
 
 def load_vectors() -> list[dict[str, Any]]:
-    return [json.loads(p.read_text()) for p in VECTORS]
+    return [json.loads(p.read_text(encoding="utf-8")) for p in VECTORS]
 
 
 @pytest.fixture
