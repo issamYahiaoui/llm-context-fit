@@ -70,6 +70,10 @@ jobs:
         with:
           node-version: 22
 
+      # Created here so the runner user owns it: on Linux the wheel is built in a container
+      # running as root, and a folder it created would be read-only for the steps after it.
+      - name: Output folder
+        run: mkdir -p out
       - name: Build the wheel
         uses: PyO3/maturin-action@v1
         with:
