@@ -10,4 +10,12 @@ result.messages  # fitted OpenAI or Anthropic messages
 result.report.changes  # every change and why
 ```
 
+## Install
+
+Each [GitHub release](https://github.com/issamYahiaoui/llm-context-fit/releases) carries a
+wheel for Linux x64, macOS arm64 and Windows x64 that works on any CPython 3.12 or newer.
+Install the file for your platform directly, for example
+`pip install llm_context_fit-<version>-cp312-abi3-manylinux_2_28_x86_64.whl`; pip fetches
+pydantic from PyPI. Elsewhere, build from source with `make python`.
+
 See the [repository README](https://github.com/issamYahiaoui/llm-context-fit) for the full documentation.
