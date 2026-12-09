@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.7.0...v0.8.0) (2026-12-09)
+
+### Features
+
+* **release:** attach prebuilt wheels and Node addons to each release ([8ce30ea](https://github.com/issamYahiaoui/llm-context-fit/commit/8ce30eab6dc63ee08bd6cea007e4499be395cd1a))
+
+### Bug Fixes
+
+* **python:** read the shared vectors as UTF-8 on every platform ([8677bb6](https://github.com/issamYahiaoui/llm-context-fit/commit/8677bb6e2ba618ad1a25d81e12a55551f806b502))
+* **release:** keep the lockfile and Node loader on the release version ([3e89777](https://github.com/issamYahiaoui/llm-context-fit/commit/3e89777953b9396d2d073e6299ed08edb1f3aa1f))
+
 ## [0.7.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.6.0...v0.7.0) (2026-12-08)
 
 ### Features
