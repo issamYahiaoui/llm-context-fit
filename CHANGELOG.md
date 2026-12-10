@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.8.0...v0.9.0) (2026-12-10)
+
+### Features
+
+* **bindings:** accept keep_first_n and keep_last_n in Python and Node ([67efb18](https://github.com/issamYahiaoui/llm-context-fit/commit/67efb186fe37cb521fbdf625551402f022796182))
+* **core:** add keep_first_n and keep_last_n policy fields ([b07cd4a](https://github.com/issamYahiaoui/llm-context-fit/commit/b07cd4a6e8c7ac638d6a7c35f8d4862c74e61b95))
+
 ## [0.8.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.7.0...v0.8.0) (2026-12-09)
 
 ### Features
