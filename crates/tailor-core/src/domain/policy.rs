@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::domain::message::{Message, groups};
+
 /// One way of reducing a conversation, applied in the order the policy lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -27,6 +29,10 @@ pub struct Policy {
     pub pin_last_user: bool,
     /// Extra message indices to pin.
     pub pin: Vec<usize>,
+    /// Pin the first N messages, not counting `system` and `developer` ones.
+    pub keep_first_n: usize,
+    /// Pin the last N messages, not counting `system` and `developer` ones.
+    pub keep_last_n: usize,
     /// Cut every unpinned tool result to at most this many tokens, even under budget.
     pub tool_result_max_tokens: Option<usize>,
     /// Never cut a tool result below this many tokens; drop it instead.
@@ -45,6 +51,8 @@ impl Default for Policy {
             pin_system: true,
             pin_last_user: true,
             pin: Vec::new(),
+            keep_first_n: 0,
+            keep_last_n: 0,
             tool_result_max_tokens: None,
             min_tool_result_tokens: 32,
             summary_max_tokens: 256,
@@ -52,6 +60,48 @@ impl Default for Policy {
             strategies: vec![Strategy::TruncateToolResults, Strategy::Summarize, Strategy::DropOldest],
         }
     }
+}
+
+impl Policy {
+    /// Which input messages are pinned, by index.
+    ///
+    /// A message kept by `keep_first_n` or `keep_last_n` pins its whole tool group with it:
+    /// a call and its results are kept unchanged together, so the count can exceed N.
+    pub fn pinned(&self, messages: &[Message]) -> Vec<bool> {
+        let last_user = messages.iter().rposition(|m| m.role == "user" && !m.is_tool_result());
+        let mut pinned: Vec<bool> = messages
+            .iter()
+            .enumerate()
+            .map(|(i, m)| {
+                m.pinned
+                    || (self.pin_system && is_system(m))
+                    || (self.pin_last_user && Some(i) == last_user)
+                    || self.pin.contains(&i)
+            })
+            .collect();
+        let kept = self.kept_by_position(messages);
+        for range in groups(messages) {
+            if range.clone().any(|i| kept[i]) {
+                range.for_each(|i| pinned[i] = true);
+            }
+        }
+        pinned
+    }
+
+    /// Messages within `keep_first_n` of the start or `keep_last_n` of the end.
+    fn kept_by_position(&self, messages: &[Message]) -> Vec<bool> {
+        let conversation: Vec<usize> = (0..messages.len()).filter(|&i| !is_system(&messages[i])).collect();
+        let tail_start = conversation.len().saturating_sub(self.keep_last_n);
+        let mut kept = vec![false; messages.len()];
+        for (position, &i) in conversation.iter().enumerate() {
+            kept[i] = position < self.keep_first_n || position >= tail_start;
+        }
+        kept
+    }
+}
+
+fn is_system(message: &Message) -> bool {
+    matches!(message.role.as_str(), "system" | "developer")
 }
 
 #[cfg(test)]
@@ -70,6 +120,47 @@ mod tests {
     fn evenly_strategy_has_a_snake_case_name() {
         let p: Policy = serde_json::from_str(r#"{"strategies": ["truncate_tool_results_evenly"]}"#).unwrap();
         assert_eq!(p.strategies, vec![Strategy::TruncateToolResultsEvenly]);
+    }
+
+    fn conversation() -> Vec<Message> {
+        serde_json::from_value(serde_json::json!([
+            {"role": "system", "content": "Be brief."},
+            {"role": "user", "content": "Set the task."},
+            {"role": "assistant", "content": null, "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+            ]},
+            {"role": "tool", "tool_call_id": "c1", "content": "result"},
+            {"role": "assistant", "content": "Done."},
+            {"role": "user", "content": "Thanks."}
+        ]))
+        .unwrap()
+    }
+
+    fn only(policy: Policy) -> Vec<bool> {
+        Policy { pin_system: false, pin_last_user: false, ..policy }.pinned(&conversation())
+    }
+
+    #[test]
+    fn keep_first_n_skips_system_messages() {
+        let pinned = only(Policy { keep_first_n: 1, ..Policy::default() });
+        assert_eq!(pinned, [false, true, false, false, false, false]);
+    }
+
+    #[test]
+    fn keep_last_n_pins_the_whole_tool_group() {
+        let pinned = only(Policy { keep_last_n: 3, ..Policy::default() });
+        assert_eq!(pinned, [false, false, true, true, true, true]);
+    }
+
+    #[test]
+    fn keep_n_larger_than_the_conversation_pins_everything_but_system() {
+        let pinned = only(Policy { keep_first_n: 99, ..Policy::default() });
+        assert_eq!(pinned, [false, true, true, true, true, true]);
+    }
+
+    #[test]
+    fn keep_fields_default_to_zero() {
+        assert_eq!(only(Policy::default()), [false; 6]);
     }
 
     #[test]

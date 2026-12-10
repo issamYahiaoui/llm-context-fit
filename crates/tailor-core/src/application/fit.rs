@@ -138,7 +138,7 @@ struct Run<'a> {
 
 impl<'a> Run<'a> {
     fn new(messages: Vec<Message>, budget: usize, policy: &'a Policy, counter: &'a dyn TokenCounter) -> Self {
-        let last_user = messages.iter().rposition(|m| m.role == "user" && !m.is_tool_result());
+        let pinned = policy.pinned(&messages);
         let mut group_of = vec![0; messages.len()];
         let all_groups = groups(&messages);
         for (g, range) in all_groups.iter().enumerate() {
@@ -149,13 +149,7 @@ impl<'a> Run<'a> {
         let slots: Vec<Slot> = messages
             .into_iter()
             .enumerate()
-            .map(|(i, message)| {
-                let pinned = message.pinned
-                    || (policy.pin_system && matches!(message.role.as_str(), "system" | "developer"))
-                    || (policy.pin_last_user && Some(i) == last_user)
-                    || policy.pin.contains(&i);
-                Slot::new(Origin::Input(i), group_of[i], message, pinned, counter)
-            })
+            .map(|(i, message)| Slot::new(Origin::Input(i), group_of[i], message, pinned[i], counter))
             .collect();
         let total = REPLY_OVERHEAD + slots.iter().map(|s| s.tokens).sum::<usize>();
         Self {

@@ -113,6 +113,16 @@ fn is_pinned(policy: &Policy, input: &[Message], i: usize) -> bool {
     input[i].pinned
         || (policy.pin_system && input[i].role == "system")
         || (policy.pin_last_user && Some(i) == last_user)
+        || kept_by_count(policy, input, i)
+}
+
+/// Whether `keep_first_n` or `keep_last_n` keeps message `i`, directly or through its tool group.
+fn kept_by_count(policy: &Policy, input: &[Message], i: usize) -> bool {
+    let conversation: Vec<usize> = (0..input.len()).filter(|&j| input[j].role != "system").collect();
+    let first = conversation.iter().take(policy.keep_first_n);
+    let last = conversation.iter().rev().take(policy.keep_last_n);
+    let group = groups(input).into_iter().find(|g| g.contains(&i)).expect("every message is in a group");
+    first.chain(last).any(|j| group.contains(j))
 }
 
 /// Tokens left if every group without a pinned member were dropped.
@@ -155,6 +165,7 @@ fn policies() -> impl proptest::strategy::Strategy<Value = Policy> {
         prop::option::of(8usize..400),
         0usize..64,
         1usize..120,
+        (0usize..3, 0usize..4),
         prop::sample::select(vec![
             vec![Step::TruncateToolResults, Step::Summarize, Step::DropOldest],
             vec![Step::DropOldest],
@@ -164,10 +175,12 @@ fn policies() -> impl proptest::strategy::Strategy<Value = Policy> {
             vec![Step::TruncateToolResultsEvenly, Step::DropOldest],
         ]),
     )
-        .prop_map(|(cap, floor, summary, strategies)| Policy {
+        .prop_map(|(cap, floor, summary, (keep_first_n, keep_last_n), strategies)| Policy {
             tool_result_max_tokens: cap,
             min_tool_result_tokens: floor,
             summary_max_tokens: summary,
+            keep_first_n,
+            keep_last_n,
             strategies,
             ..Policy::default()
         })
