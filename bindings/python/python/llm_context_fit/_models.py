@@ -28,6 +28,10 @@ class Policy(BaseModel):
     """Pin the last `user` message."""
     pin: tuple[NonNegativeInt, ...] = ()
     """Extra message indices to pin."""
+    keep_first_n: NonNegativeInt = 0
+    """Pin the first N messages, not counting `system` and `developer` ones."""
+    keep_last_n: NonNegativeInt = 0
+    """Pin the last N messages, not counting `system` and `developer` ones."""
     tool_result_max_tokens: PositiveInt | None = None
     """Cut every unpinned tool result to at most this many tokens, even under budget."""
     min_tool_result_tokens: NonNegativeInt = 32

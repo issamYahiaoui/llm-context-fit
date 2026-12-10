@@ -23,6 +23,10 @@ export const PolicySchema = z.strictObject({
   pin_last_user: z.boolean().optional(),
   /** Extra message indices to pin. */
   pin: z.array(count).optional(),
+  /** Pin the first N messages, not counting `system` and `developer` ones. */
+  keep_first_n: count.optional(),
+  /** Pin the last N messages, not counting `system` and `developer` ones. */
+  keep_last_n: count.optional(),
   /** Cut every unpinned tool result to at most this many tokens, even under budget. */
   tool_result_max_tokens: z.int().positive().nullable().optional(),
   /** Never cut a tool result below this many tokens; drop it instead. */
