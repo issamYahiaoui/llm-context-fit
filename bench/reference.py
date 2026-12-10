@@ -327,6 +327,8 @@ class Policy:
     pin_system: bool = True
     pin_last_user: bool = True
     pin: list[int] = field(default_factory=list[int])
+    keep_first_n: int = 0
+    keep_last_n: int = 0
     tool_result_max_tokens: int | None = None
     min_tool_result_tokens: int = 32
     summary_max_tokens: int = 256
@@ -359,6 +361,9 @@ def fit(
             while i < len(msgs) and msgs[i]["role"] == "tool":
                 group_of.append(g)
                 i += 1
+    conversation = [i for i, m in enumerate(msgs) if m["role"] not in ("system", "developer")]
+    tail = conversation[max(len(conversation) - policy.keep_last_n, 0) :]
+    kept_groups = {group_of[i] for i in [*conversation[: policy.keep_first_n], *tail]}
     slots: list[Slot] = []
     for idx, m in enumerate(msgs):
         pinned = (
@@ -366,6 +371,7 @@ def fit(
             or (policy.pin_system and m["role"] in ("system", "developer"))
             or (policy.pin_last_user and idx == last_user)
             or idx in policy.pin
+            or group_of[idx] in kept_groups
         )
         ct = content_tokens(m, count)
         t = message_tokens(m, count, ct)

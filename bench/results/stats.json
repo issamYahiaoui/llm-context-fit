@@ -1,30 +1,30 @@
 {
   "loc_source": {
-    "Rust": 2089,
-    "Python": 182,
-    "TypeScript": 207
+    "Rust": 2157,
+    "Python": 186,
+    "TypeScript": 209
   },
   "loc_tests": {
-    "Rust": 621,
+    "Rust": 632,
     "Python": 377,
     "TypeScript": 265
   },
   "tests": {
-    "Rust": 65,
-    "Python": 67,
-    "TypeScript": 38
+    "Rust": 69,
+    "Python": 71,
+    "TypeScript": 40
   },
   "dependencies": {
     "Rust core": 4,
     "Python package": 1,
     "Node package": 1
   },
-  "coverage_rust_lines_pct": 94.2,
-  "test_wall_time_s": 10.1,
+  "coverage_rust_lines_pct": 94.6,
+  "test_wall_time_s": 6.3,
   "sizes_bytes": {
-    "CLI binary": 50141408,
-    "Node addon": 49818936
+    "CLI binary": 50144888,
+    "Node addon": 49822520
   },
-  "commit": "735d070",
-  "date": "2026-12-08"
+  "commit": "7c0a98d",
+  "date": "2026-12-10"
 }

@@ -66,11 +66,11 @@ Fitting a 1,000-message agent conversation to a quarter of its size takes the Ru
 <!-- STATS:START -->
 | Metric | Value | How it was measured |
 |---|---|---|
-| Source lines | Rust 2,089 · Python 182 · TypeScript 207 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
-| Test lines | Rust 621 · Python 377 · TypeScript 265 | `tokei` over the test directories |
-| Tests | 170 (Rust 65 · Python 67 · TypeScript 38) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
-| Line coverage | 94.2% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
-| Test suite wall time | 10.1 s | all three suites, release build, commit `735d070`, 2026-12-08 |
+| Source lines | Rust 2,157 · Python 186 · TypeScript 209 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Test lines | Rust 632 · Python 377 · TypeScript 265 | `tokei` over the test directories |
+| Tests | 180 (Rust 69 · Python 71 · TypeScript 40) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Line coverage | 94.6% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
+| Test suite wall time | 6.3 s | all three suites, release build, commit `7c0a98d`, 2026-12-10 |
 | Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
 | Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
 | Fit 1k messages, Rust core | p50 12.2 ms · p95 13.3 ms (chars) · p50 34.6 ms · p95 49.3 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.10GHz, commit `735d070`, 2026-12-08 |
@@ -116,11 +116,18 @@ flowchart LR
 | `pin_system` | `true` | Never touch `system` or `developer` messages |
 | `pin_last_user` | `true` | Never touch the last `user` message |
 | `pin` | `[]` | More indices to pin (or set `"pinned": true` on a message) |
+| `keep_first_n` | `0` | Never touch the first N messages, not counting `system` and `developer` |
+| `keep_last_n` | `0` | Never touch the last N messages, not counting `system` and `developer` |
 | `tool_result_max_tokens` | none | Cut every tool result to this, even under budget |
 | `min_tool_result_tokens` | `32` | Below this, drop instead of cut |
 | `summary_max_tokens` | `256` | Size limit passed to your summariser |
 | `summary_role` | `system` | Role of the summary message |
 | `strategies` | `truncate_tool_results`, `summarize`, `drop_oldest` | Which to run, in order |
+
+`keep_first_n: 1` keeps the user message that set the task; `keep_last_n: 4` keeps the
+latest exchange. A kept tool call keeps all its results, and a kept result keeps its call and
+the results beside it, so more than N messages can be kept. Pinned messages count against the
+budget: if they alone exceed it, `fit` reports the budget as unreachable.
 
 Strategies: `truncate_tool_results` cuts the oldest tool results first;
 `truncate_tool_results_evenly` cuts every tool result by the same share of its size, so no
