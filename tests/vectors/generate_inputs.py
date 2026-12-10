@@ -148,6 +148,18 @@ VECTORS: list[dict[str, Any]] = [
         "input": [*BASE[:1], {**BASE[1], "pinned": True}, *BASE[2:]],
     },
     {
+        "name": "keep_first_n",
+        "budget": 150,
+        "policy": {"keep_first_n": 1, "strategies": ["drop_oldest"]},
+        "input": BASE,
+    },
+    {
+        "name": "keep_last_n",
+        "budget": 600,
+        "policy": {"keep_last_n": 3, "strategies": ["truncate_tool_results_evenly", "drop_oldest"]},
+        "input": BASE,
+    },
+    {
         "name": "budget_unreachable",
         "budget": 10,
         "input": BASE,
