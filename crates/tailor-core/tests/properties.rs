@@ -6,7 +6,7 @@
 use proptest::prelude::*;
 use serde_json::{Map, Value, json};
 use tailor_core::domain::message::{REPLY_OVERHEAD, conversation_tokens, groups};
-use tailor_core::{CharEstimate, FitError, Message, Policy, Strategy as Step, Summarizer, TokenCounter, fit};
+use tailor_core::{CharEstimate, FitError, Message, Policy, Strategy as Step, Summarizer, TextMode, TokenCounter, fit};
 
 fn leaf() -> impl proptest::strategy::Strategy<Value = Value> {
     prop_oneof![
@@ -33,6 +33,7 @@ fn tool_content() -> impl proptest::strategy::Strategy<Value = String> {
         json_value().prop_map(|v| v.to_string()),
         json_value().prop_map(|v| serde_json::to_string_pretty(&v).unwrap()),
         "([A-Z][a-z ]{0,40}[.!?] ){0,30}",
+        "([a-z:0-9 ]{0,40}\n){0,40}",
     ]
 }
 
@@ -166,6 +167,7 @@ fn policies() -> impl proptest::strategy::Strategy<Value = Policy> {
         0usize..64,
         1usize..120,
         (0usize..3, 0usize..4),
+        prop::sample::select(vec![TextMode::Head, TextMode::HeadTail]),
         prop::sample::select(vec![
             vec![Step::TruncateToolResults, Step::Summarize, Step::DropOldest],
             vec![Step::DropOldest],
@@ -175,12 +177,13 @@ fn policies() -> impl proptest::strategy::Strategy<Value = Policy> {
             vec![Step::TruncateToolResultsEvenly, Step::DropOldest],
         ]),
     )
-        .prop_map(|(cap, floor, summary, (keep_first_n, keep_last_n), strategies)| Policy {
+        .prop_map(|(cap, floor, summary, (keep_first_n, keep_last_n), text_mode, strategies)| Policy {
             tool_result_max_tokens: cap,
             min_tool_result_tokens: floor,
             summary_max_tokens: summary,
             keep_first_n,
             keep_last_n,
+            text_mode,
             strategies,
             ..Policy::default()
         })

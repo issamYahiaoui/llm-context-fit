@@ -14,6 +14,7 @@ from llm_context_fit._models import (
     Report,
     Strategy,
     Summarized,
+    TextMode,
     Truncated,
 )
 from llm_context_fit._native import (
@@ -42,6 +43,7 @@ __all__ = [
     "Summarized",
     "SummarizerError",
     "TailorError",
+    "TextMode",
     "Truncated",
     "UnknownCounterError",
     "count_tokens",

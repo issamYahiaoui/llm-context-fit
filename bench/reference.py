@@ -116,10 +116,93 @@ def truncate_text(
         if found:
             best = found[1]
             return best[0], best[1], best[2], total
+    return text_fallback(total, target, count)
+
+
+def text_fallback(total: int, target: int, count: Count) -> tuple[str, int, int, int]:
     for fallback in ("[truncated]", ""):
         if count(fallback) <= target:
             return fallback, count(fallback), 0, total
     return "", 0, 0, total
+
+
+def sentence_starts(text: str) -> list[int]:
+    out: set[int] = set()
+    for end in sentence_ends(text):
+        rest = text[end:]
+        run = len(rest) - len(rest.lstrip())
+        newline = rest.rfind("\n", 0, run)
+        start = end + (newline + 1 if newline >= 0 else run)
+        if start > 0 and text[start:].strip():
+            out.add(start)
+    return sorted(out)
+
+
+def word_starts(text: str) -> list[int]:
+    return [i for i in range(1, len(text)) if not text[i].isspace() and text[i - 1].isspace()]
+
+
+def head_and_tail_cuts(ends: list[int], starts: list[int], length: int) -> list[tuple[int, int]]:
+    """Growing (head end, tail start) pairs, one unit on each side in turn, never overlapping."""
+
+    def head_end(h: int) -> int:
+        return ends[h - 1] if h else 0
+
+    def tail_start(t: int) -> int:
+        return starts[len(starts) - t] if t else length
+
+    h = t = 0
+    head_turn = True
+    out: list[tuple[int, int]] = []
+    while True:
+        can_head = h < len(ends) and ends[h] <= tail_start(t)
+        can_tail = t < len(starts) and starts[len(starts) - 1 - t] >= head_end(h)
+        take_head = can_head and (head_turn or not can_tail)
+        if take_head:
+            h += 1
+        elif can_tail:
+            t += 1
+        else:
+            return out
+        head_turn = not take_head
+        out.append((head_end(h), tail_start(t)))
+
+
+def truncate_head_tail(
+    text: str, target: int, count: Count, known: int | None = None
+) -> tuple[str, int, int, int]:
+    """Like truncate_text, keeping the start and the end with the note in the middle."""
+    total = len(text)
+    tokens = count(text) if known is None else known
+    if tokens <= target:
+        return text, tokens, total, total
+
+    def fits(cut: tuple[int, int]) -> tuple[str, int, int] | None:
+        head = text[: cut[0]].rstrip()
+        tail = text[cut[1] :]
+        kept = len(head) + len(tail)
+        if tail:
+            sep = "\n" if "\n" in text[cut[0] : cut[1]] else " "
+            note = f"[truncated: {total - kept} of {total} chars omitted]"
+            candidate = f"{head}{sep}{note}{sep}{tail}"
+        else:
+            candidate = head + text_marker(total - kept, total)
+        n = count(candidate)
+        return (candidate, n, kept) if n <= target else None
+
+    every = list(range(1, len(text)))
+    levels = (
+        (sentence_ends(text), sentence_starts(text)),
+        (word_ends(text), word_starts(text)),
+        (every, every),
+    )
+    for ends, starts in levels:
+        cuts = head_and_tail_cuts(ends, starts, len(text))
+        found = gallop(len(cuts), lambda i, c=cuts: fits(c[i]))
+        if found:
+            best = found[1]
+            return best[0], best[1], best[2], total
+    return text_fallback(total, target, count)
 
 
 # --- json -------------------------------------------------------------------------------
@@ -331,6 +414,7 @@ class Policy:
     keep_last_n: int = 0
     tool_result_max_tokens: int | None = None
     min_tool_result_tokens: int = 32
+    text_mode: str = "head"
     summary_max_tokens: int = 256
     summary_role: str = "system"
     strategies: list[str] = field(
@@ -394,7 +478,8 @@ def fit(
         if j is not None:
             content, tokens, kind, kept, total = j
         else:
-            content, tokens, kept, total = truncate_text(text, target, count, known)
+            cut_text = truncate_head_tail if policy.text_mode == "head_tail" else truncate_text
+            content, tokens, kept, total = cut_text(text, target, count, known)
             kind = "text"
         if tokens >= s.content_tokens:
             return

@@ -17,6 +17,15 @@ class Strategy(StrEnum):
     DROP_OLDEST = "drop_oldest"
 
 
+class TextMode(StrEnum):
+    """Which part of a plain-text tool result survives a cut."""
+
+    HEAD = "head"
+    """Keep the start; the note goes at the end."""
+    HEAD_TAIL = "head_tail"
+    """Keep the start and the end; the note goes in the middle. For logs."""
+
+
 class Policy(BaseModel):
     """How `fit` may change a conversation. Every field has a default."""
 
@@ -36,6 +45,8 @@ class Policy(BaseModel):
     """Cut every unpinned tool result to at most this many tokens, even under budget."""
     min_tool_result_tokens: NonNegativeInt = 32
     """Never cut a tool result below this many tokens; drop it instead."""
+    text_mode: TextMode = TextMode.HEAD
+    """Which part of a plain-text tool result a cut keeps."""
     summary_max_tokens: PositiveInt = 256
     """Token limit for the summary."""
     summary_role: str = "system"

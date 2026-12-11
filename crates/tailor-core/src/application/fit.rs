@@ -11,7 +11,7 @@ use crate::domain::policy::{Policy, Strategy};
 use crate::domain::report::{Change, Report};
 use crate::domain::share::even_targets;
 use crate::domain::truncate_json::truncate_json_counted;
-use crate::domain::truncate_text::{truncate_text, truncate_text_counted};
+use crate::domain::truncate_text::{truncate_text, truncate_text_in_mode};
 use crate::error::FitError;
 use crate::ports::{Summarizer, TokenCounter};
 
@@ -229,12 +229,12 @@ impl<'a> Run<'a> {
     /// Cuts piece `p` of slot `i` from its original text to `target` tokens if that saves
     /// anything.
     fn cut(&mut self, i: usize, p: usize, target: usize, reason: String) {
-        let counter = self.counter;
+        let (counter, mode) = (self.counter, self.policy.text_mode);
         let slot = &mut self.slots[i];
         let piece = &mut slot.pieces[p];
         let (text, known) = (piece.original.as_str(), Some(piece.original_tokens));
         let t = truncate_json_counted(text, known, target, counter)
-            .unwrap_or_else(|| truncate_text_counted(text, known, target, counter));
+            .unwrap_or_else(|| truncate_text_in_mode(text, known, target, mode, counter));
         if t.tokens >= piece.tokens {
             return;
         }

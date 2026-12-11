@@ -18,7 +18,7 @@ pub use adapters::{Encoding, Tiktoken};
 pub use application::fit::{FitOutcome, fit};
 pub use application::fit_json::{fit_json, fit_json_with_counter, fit_value_with_counter};
 pub use domain::message::Message;
-pub use domain::policy::{Policy, Strategy};
+pub use domain::policy::{Policy, Strategy, TextMode};
 pub use domain::report::{Change, Report, TruncationKind};
 pub use error::FitError;
 pub use ports::{Summarizer, TokenCounter};

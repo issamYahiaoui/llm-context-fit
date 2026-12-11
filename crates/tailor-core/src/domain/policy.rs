@@ -19,6 +19,18 @@ pub enum Strategy {
     DropOldest,
 }
 
+/// Which part of a plain-text tool result survives a cut.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextMode {
+    /// Keep the start; the note goes at the end.
+    #[default]
+    Head,
+    /// Keep the start and the end; the note goes in the middle. For logs, where the last
+    /// lines carry the error.
+    HeadTail,
+}
+
 /// How `fit` may change a conversation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -37,6 +49,8 @@ pub struct Policy {
     pub tool_result_max_tokens: Option<usize>,
     /// Never cut a tool result below this many tokens; drop it instead.
     pub min_tool_result_tokens: usize,
+    /// Which part of a plain-text tool result a cut keeps.
+    pub text_mode: TextMode,
     /// Token limit for the summary.
     pub summary_max_tokens: usize,
     /// Role of the summary message.
@@ -55,6 +69,7 @@ impl Default for Policy {
             keep_last_n: 0,
             tool_result_max_tokens: None,
             min_tool_result_tokens: 32,
+            text_mode: TextMode::Head,
             summary_max_tokens: 256,
             summary_role: "system".to_owned(),
             strategies: vec![Strategy::TruncateToolResults, Strategy::Summarize, Strategy::DropOldest],
@@ -120,6 +135,14 @@ mod tests {
     fn evenly_strategy_has_a_snake_case_name() {
         let p: Policy = serde_json::from_str(r#"{"strategies": ["truncate_tool_results_evenly"]}"#).unwrap();
         assert_eq!(p.strategies, vec![Strategy::TruncateToolResultsEvenly]);
+    }
+
+    #[test]
+    fn text_mode_defaults_to_head_and_reads_head_tail() {
+        assert_eq!(Policy::default().text_mode, TextMode::Head);
+        let p: Policy = serde_json::from_str(r#"{"text_mode": "head_tail"}"#).unwrap();
+        assert_eq!(p.text_mode, TextMode::HeadTail);
+        assert!(serde_json::from_str::<Policy>(r#"{"text_mode": "tail"}"#).is_err());
     }
 
     fn conversation() -> Vec<Message> {

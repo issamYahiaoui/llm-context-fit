@@ -59,6 +59,23 @@ describe("fit", () => {
     expect(result.report.changes).toEqual([expect.objectContaining({ action: "truncated", index: 2, block: 0 })]);
   });
 
+  it("keeps the head and the tail of a log with text_mode head_tail", () => {
+    const log = Array.from({ length: 200 }, (_, i) => `step ${String(i)} ok\n`).join("") + "error: disk full\n";
+    const messages: Message[] = [
+      { role: "user", content: "Why did it stop?" },
+      { role: "tool", tool_call_id: "c1", content: log },
+    ];
+    const strategies = ["truncate_tool_results" as const];
+    const result = fit(messages, 120, { text_mode: "head_tail", strategies }, { counter: "chars" });
+    const content = result.messages[1]?.content as string;
+    expect(content.startsWith("step 0 ok\n")).toBe(true);
+    expect(content.endsWith("error: disk full\n")).toBe(true);
+    expect(content).toContain("\n[truncated: ");
+    const head = fit(messages, 120, { strategies }, { counter: "chars" });
+    expect(head.messages[1]?.content).not.toContain("error: disk full");
+    expect(kindOf(() => fit(messages, 120, { text_mode: "tail" } as never))).toBe("invalid_policy");
+  });
+
   it("drops oldest messages but keeps pins", () => {
     const result = fit(conversation, 30, { strategies: ["drop_oldest"] }, { counter: "chars" });
     expect(result.messages.map((m) => m.role)).toEqual(["system", "user"]);

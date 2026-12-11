@@ -16,7 +16,11 @@ error instead of data. Dropping an assistant message that calls a tool without i
   at the cut may be kept in part, cut the same way, when at least 8 tokens are left. A JSON
   string is cut inside its quotes. Numbers, booleans and null are never cut.
 - **Text is cut at a sentence end**, then a word end, then a character, and ends with
-  `" [truncated: N of M chars omitted]"`.
+  `" [truncated: N of M chars omitted]"`. With `text_mode: "head_tail"` the start and the end
+  are kept, one unit added to each side in turn (a sentence or line, then a word, then a
+  character), and the note sits between them, on its own line when the cut spans a line
+  break. The tail keeps the indentation of its first line. Logs put the error last, so
+  keeping only the head would drop the line the model needs.
 - **The result always parses and always fits**: every candidate is serialised and counted
   exactly before it is accepted.
 - **Groups.** An assistant message with `tool_calls` and the `tool` messages after it are kept

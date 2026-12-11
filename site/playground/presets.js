@@ -76,7 +76,7 @@ const buildLog = [
       "Retrying shard 8 once, as the pipeline allows, gave the same timeout.",
       "Uploading 14 MB of test reports and coverage data to the artifact store.",
       "Marking the build as failed because shard 8 did not finish.",
-    ].join(" "),
+    ].join("\n"),
   ),
   { role: "user", content: "Is it our code or the sandbox?" },
 ];
@@ -110,6 +110,6 @@ export const PRESETS = [
     label: "Build log",
     budget: 220,
     messages: pretty(buildLog),
-    policy: pretty({ strategies: ["truncate_tool_results", "drop_oldest"] }),
+    policy: pretty({ text_mode: "head_tail", strategies: ["truncate_tool_results", "drop_oldest"] }),
   },
 ];

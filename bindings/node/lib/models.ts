@@ -13,6 +13,10 @@ export const StrategySchema = z.enum([
 ]);
 export type Strategy = z.infer<typeof StrategySchema>;
 
+/** Which part of a plain-text tool result survives a cut: the start, or the start and the end. */
+export const TextModeSchema = z.enum(["head", "head_tail"]);
+export type TextMode = z.infer<typeof TextModeSchema>;
+
 const count = z.int().nonnegative();
 
 /** How `fit` may change a conversation. Every field is optional. */
@@ -31,6 +35,8 @@ export const PolicySchema = z.strictObject({
   tool_result_max_tokens: z.int().positive().nullable().optional(),
   /** Never cut a tool result below this many tokens; drop it instead. */
   min_tool_result_tokens: count.optional(),
+  /** Which part of a plain-text tool result a cut keeps. */
+  text_mode: TextModeSchema.optional(),
   /** Token limit for the summary. */
   summary_max_tokens: z.int().positive().optional(),
   /** Role of the summary message. */
