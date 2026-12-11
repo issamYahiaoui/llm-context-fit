@@ -1,0 +1,86 @@
+{
+  "name": "head_tail_build_log",
+  "budget": 160,
+  "counter": "chars",
+  "policy": {
+    "text_mode": "head_tail",
+    "strategies": [
+      "truncate_tool_results"
+    ]
+  },
+  "summary": null,
+  "input": [
+    {
+      "role": "user",
+      "content": "Why did the build fail?"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c1",
+          "type": "function",
+          "function": {
+            "name": "build",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "c1",
+      "content": "$ cargo build --release\n   Compiling dependency-0 v1.0.0\n   Compiling dependency-1 v1.0.1\n   Compiling dependency-2 v1.0.2\n   Compiling dependency-3 v1.0.3\n   Compiling dependency-4 v1.0.4\n   Compiling dependency-5 v1.0.5\n   Compiling dependency-6 v1.0.6\n   Compiling dependency-7 v1.0.7\n   Compiling dependency-8 v1.0.8\n   Compiling dependency-9 v1.0.9\n   Compiling dependency-10 v1.0.10\n   Compiling dependency-11 v1.0.11\n   Compiling dependency-12 v1.0.12\n   Compiling dependency-13 v1.0.13\n   Compiling dependency-14 v1.0.14\n   Compiling dependency-15 v1.0.15\n   Compiling dependency-16 v1.0.16\n   Compiling dependency-17 v1.0.17\n   Compiling dependency-18 v1.0.18\n   Compiling dependency-19 v1.0.19\n   Compiling dependency-20 v1.0.20\n   Compiling dependency-21 v1.0.21\n   Compiling dependency-22 v1.0.22\n   Compiling dependency-23 v1.0.23\n   Compiling dependency-24 v1.0.24\n   Compiling dependency-25 v1.0.25\n   Compiling dependency-26 v1.0.26\n   Compiling dependency-27 v1.0.27\n   Compiling dependency-28 v1.0.28\n   Compiling dependency-29 v1.0.29\n   Compiling dependency-30 v1.0.30\n   Compiling dependency-31 v1.0.31\n   Compiling dependency-32 v1.0.32\n   Compiling dependency-33 v1.0.33\n   Compiling dependency-34 v1.0.34\n   Compiling dependency-35 v1.0.35\n   Compiling dependency-36 v1.0.36\n   Compiling dependency-37 v1.0.37\n   Compiling dependency-38 v1.0.38\n   Compiling dependency-39 v1.0.39\n   Compiling dependency-40 v1.0.40\n   Compiling dependency-41 v1.0.41\n   Compiling dependency-42 v1.0.42\n   Compiling dependency-43 v1.0.43\n   Compiling dependency-44 v1.0.44\n   Compiling dependency-45 v1.0.45\n   Compiling dependency-46 v1.0.46\n   Compiling dependency-47 v1.0.47\n   Compiling dependency-48 v1.0.48\n   Compiling dependency-49 v1.0.49\n   Compiling dependency-50 v1.0.50\n   Compiling dependency-51 v1.0.51\n   Compiling dependency-52 v1.0.52\n   Compiling dependency-53 v1.0.53\n   Compiling dependency-54 v1.0.54\n   Compiling dependency-55 v1.0.55\n   Compiling dependency-56 v1.0.56\n   Compiling dependency-57 v1.0.57\n   Compiling dependency-58 v1.0.58\n   Compiling dependency-59 v1.0.59\n   Compiling dependency-60 v1.0.60\n   Compiling dependency-61 v1.0.61\n   Compiling dependency-62 v1.0.62\n   Compiling dependency-63 v1.0.63\n   Compiling dependency-64 v1.0.64\n   Compiling dependency-65 v1.0.65\n   Compiling dependency-66 v1.0.66\n   Compiling dependency-67 v1.0.67\n   Compiling dependency-68 v1.0.68\n   Compiling dependency-69 v1.0.69\n   Compiling dependency-70 v1.0.70\n   Compiling dependency-71 v1.0.71\n   Compiling dependency-72 v1.0.72\n   Compiling dependency-73 v1.0.73\n   Compiling dependency-74 v1.0.74\n   Compiling dependency-75 v1.0.75\n   Compiling dependency-76 v1.0.76\n   Compiling dependency-77 v1.0.77\n   Compiling dependency-78 v1.0.78\n   Compiling dependency-79 v1.0.79\nerror[E0308]: mismatched types in src/fit.rs:42: expected `usize`, found `i64`\n"
+    }
+  ],
+  "expected": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Why did the build fail?"
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "c1",
+            "type": "function",
+            "function": {
+              "name": "build",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": "$ cargo build --release\n   Compiling dependency-0 v1.0.0\n   Compiling dependency-1 v1.0.1\n   Compiling dependency-2 v1.0.2\n   Compiling dependency-3 v1.0.3\n   Compiling dependency-4 v1.0.4\n[truncated: 2476 of 2883 chars omitted]\n   Compiling dependency-76 v1.0.76\n   Compiling dependency-77 v1.0.77\n   Compiling dependency-78 v1.0.78\n   Compiling dependency-79 v1.0.79\nerror[E0308]: mismatched types in src/fit.rs:42: expected `usize`, found `i64`\n",
+        "tool_call_id": "c1"
+      }
+    ],
+    "report": {
+      "budget": 160,
+      "counter": "chars",
+      "tokens_before": 764,
+      "tokens_after": 155,
+      "messages_before": 3,
+      "messages_after": 3,
+      "changes": [
+        {
+          "action": "truncated",
+          "index": 2,
+          "role": "tool",
+          "kind": "text",
+          "kept": 407,
+          "total": 2883,
+          "unit": "chars",
+          "tokens_before": 726,
+          "tokens_after": 117,
+          "reason": "over budget by 604 tokens; oldest tool results are cut first"
+        }
+      ]
+    }
+  }
+}

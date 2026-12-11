@@ -32,6 +32,11 @@ def tool(call_id: str, content: Any) -> dict[str, Any]:
 
 
 ROWS = [{"id": i, "title": f"Result {i}", "url": f"https://example.com/{i}"} for i in range(40)]
+BUILD_LOG = (
+    "$ cargo build --release\n"
+    + "".join(f"   Compiling dependency-{i} v1.0.{i}\n" for i in range(80))
+    + "error[E0308]: mismatched types in src/fit.rs:42: expected `usize`, found `i64`\n"
+)
 ISSUE = {
     "number": 42,
     "title": "Cut JSON breaks the parser",
@@ -196,6 +201,16 @@ VECTORS: list[dict[str, Any]] = [
             {"role": "user", "content": "要約して"},
             call("c1", "read"),
             tool("c1", "これは長い文書です。" * 40 + " Ende des Textes. Fin du texte!"),
+        ],
+    },
+    {
+        "name": "head_tail_build_log",
+        "budget": 160,
+        "policy": {"text_mode": "head_tail", "strategies": ["truncate_tool_results"]},
+        "input": [
+            {"role": "user", "content": "Why did the build fail?"},
+            call("c1", "build"),
+            tool("c1", BUILD_LOG),
         ],
     },
     {"name": "anthropic_tool_result_cut", "budget": 700, "input": ANTHROPIC},
