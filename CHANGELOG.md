@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.9.0...v0.10.0) (2026-12-11)
+
+### Features
+
+* **bindings:** accept text_mode in Python and Node ([b70ee94](https://github.com/issamYahiaoui/llm-context-fit/commit/b70ee94ebc840e6399861c43df6be37e4332ee99))
+* **core:** add a head_tail text mode that keeps the start and end of a result ([d2084c8](https://github.com/issamYahiaoui/llm-context-fit/commit/d2084c8e31932a8d425b3a65e4b588490e23cb83))
+* **playground:** keep the last line of the build log preset ([fea41dc](https://github.com/issamYahiaoui/llm-context-fit/commit/fea41dcf40d0a9d3080cba2556268e3feca3445b))
+
 ## [0.9.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.8.0...v0.9.0) (2026-12-10)
 
 ### Features
