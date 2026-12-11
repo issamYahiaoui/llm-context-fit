@@ -47,6 +47,17 @@ test("an edited conversation and budget are fitted again", async ({ page }) => {
   expect(fitted.at(-1).content).toBe("Last question?");
 });
 
+test("the build log keeps its first and last lines", async ({ page }) => {
+  await page.goto("/playground/");
+  await expect(status(page)).toContainText("Fits:", { timeout: 10_000 });
+  await page.getByRole("button", { name: "Build log" }).click();
+  await expect(page.locator("#changes")).toContainText("Cut:");
+  const tool = (await copiedFitted(page)).find((m) => m.role === "tool");
+  expect(tool.content).toMatch(/^Checking out revision 4f2a9c1/);
+  expect(tool.content).toMatch(/\n\[truncated: \d+ of \d+ chars omitted\]\n/);
+  expect(tool.content).toMatch(/because shard 8 did not finish\.$/);
+});
+
 test("broken input and an unreachable budget give readable errors", async ({ page }) => {
   await page.goto("/playground/");
   await expect(status(page)).toContainText("Fits:", { timeout: 10_000 });
