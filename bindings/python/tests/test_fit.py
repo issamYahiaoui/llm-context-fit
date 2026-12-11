@@ -14,6 +14,7 @@ from llm_context_fit import (
     Strategy,
     Summarized,
     SummarizerError,
+    TextMode,
     Truncated,
     UnknownCounterError,
     count_tokens,
@@ -61,6 +62,22 @@ def test_cuts_inside_an_anthropic_tool_result_block() -> None:
     (change,) = result.report.changes
     assert isinstance(change, Truncated)
     assert (change.index, change.block, change.part) == (2, 0, None)
+
+
+def test_head_tail_keeps_the_last_line_of_a_log() -> None:
+    log = "".join(f"step {i} ok\n" for i in range(200)) + "error: disk full\n"
+    messages = [
+        {"role": "user", "content": "Why did it stop?"},
+        {"role": "tool", "tool_call_id": "c1", "content": log},
+    ]
+    policy = Policy(text_mode=TextMode.HEAD_TAIL, strategies=(Strategy.TRUNCATE_TOOL_RESULTS,))
+    result = fit(messages, 120, policy, counter="chars")
+    content = result.messages[1]["content"]
+    assert content.startswith("step 0 ok\n")
+    assert content.endswith("error: disk full\n")
+    assert "\n[truncated: " in content
+    head = fit(messages, 120, Policy(strategies=(Strategy.TRUNCATE_TOOL_RESULTS,)), counter="chars")
+    assert "error: disk full" not in head.messages[1]["content"]
 
 
 def test_drop_oldest_keeps_pins(conversation: Conversation) -> None:
@@ -141,6 +158,8 @@ def test_policy_is_validated_by_pydantic() -> None:
         Policy.model_validate({"pin_sytem": False})
     with pytest.raises(ValidationError):
         Policy(min_tool_result_tokens=-1)
+    with pytest.raises(ValidationError):
+        Policy.model_validate({"text_mode": "tail"})
 
 
 def test_count_tokens_matches_counters() -> None:
