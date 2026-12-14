@@ -10,6 +10,9 @@ result.messages  # fitted OpenAI or Anthropic messages
 result.report.changes  # every change and why
 ```
 
+With a summariser that calls a model, `await fit_async(messages, 4000, policy, summarize=fn)`
+takes an `async def fn(messages, max_tokens) -> str`.
+
 ## Install
 
 Each [GitHub release](https://github.com/issamYahiaoui/llm-context-fit/releases) carries a

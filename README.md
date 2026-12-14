@@ -187,6 +187,36 @@ anything else, `fit` raises `CounterError` in Python and a `TailorError` of kind
 `counter_failed` in Node, with your error as the cause. It runs on the calling thread, so a
 slow counter makes `fit` slow: cache it if you count the same text often.
 
+### An async summariser
+
+When the summariser calls a model, use `fit_async` in Python or `fitAsync` in Node and pass
+an `async` function. It is awaited without blocking the event loop.
+
+```python
+from llm_context_fit import Policy, Strategy, fit_async
+
+async def summarize(messages: list[dict], max_tokens: int) -> str:
+    return await my_model.complete(f"Summarise in {max_tokens} tokens: {messages}")
+
+policy = Policy(strategies=(Strategy.SUMMARIZE, Strategy.DROP_OLDEST), summary_role="user")
+result = await fit_async(messages, budget=8000, policy=policy, summarize=summarize)
+```
+
+```ts
+import { fitAsync } from "llm-context-fit";
+
+const { messages, report } = await fitAsync(conversation, 8000, { strategies: ["summarize", "drop_oldest"] }, {
+  summarize: async (messages, maxTokens) => myModel.complete(messages, maxTokens),
+});
+```
+
+The output is the same as `fit` with a summariser that returns the same text. When the
+policy reaches the summarise step, the fit runs once to find what to summarise, awaits your
+function, and runs again with its text, so a summary costs one more fit of a few
+milliseconds (the "Async summariser overhead" row above). A summariser that raises, rejects or
+returns anything but a string fails as `SummarizerError` in Python and `summarizer_failed` in
+Node, with your error as the cause.
+
 ## Design decisions and tradeoffs
 
 - **One Rust core, JSON at the boundary** ([ADR 1](docs/adr/0001-rust-core-with-json-boundary.md)).
@@ -212,6 +242,9 @@ slow counter makes `fit` slow: cache it if you count the same text often.
 - **Two message formats, no switch** ([ADR 7](docs/adr/0007-anthropic-message-format.md)).
   OpenAI and Anthropic tool calls and results are recognised by their shape, and each
   Anthropic `tool_result` block is cut on its own.
+- **Async summaries in two passes** ([ADR 8](docs/adr/0008-async-summariser-in-two-passes.md)).
+  The core stays synchronous with no async runtime; `fit_async` and `fitAsync` run the fit
+  up to the summary, await it, and run it again. A summary costs a second fit.
 
 ## Compared with
 
