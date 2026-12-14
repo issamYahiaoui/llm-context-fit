@@ -5,7 +5,7 @@
 >>> result.messages, result.report.changes
 """
 
-from llm_context_fit._fit import CountTokens, FitResult, count_tokens, fit
+from llm_context_fit._fit import CountTokens, FitResult, count_tokens, fit, fit_async
 from llm_context_fit._models import (
     Change,
     Counter,
@@ -48,4 +48,5 @@ __all__ = [
     "UnknownCounterError",
     "count_tokens",
     "fit",
+    "fit_async",
 ]
