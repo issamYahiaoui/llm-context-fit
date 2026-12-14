@@ -43,6 +43,12 @@ const native = createRequire(import.meta.url)("../native/index.cjs") as Native;
 export type Summarize = (messages: Message[], maxTokens: number) => string;
 
 /**
+ * A summariser that returns a promise, for one that calls a model. Called at most once per
+ * `fitAsync`.
+ */
+export type SummarizeAsync = (messages: Message[], maxTokens: number) => Promise<string>;
+
+/**
  * A token counter of your own: text in, a non-negative integer out. Use it for models whose
  * tokenizer is not built in, such as Anthropic or Gemini models.
  */
@@ -57,6 +63,13 @@ export interface FitOptions {
   counter?: Counter | CountTokens;
   /** Summariser used by the `summarize` strategy. */
   summarize?: Summarize;
+}
+
+export interface FitAsyncOptions {
+  /** As in `FitOptions`. */
+  counter?: Counter | CountTokens;
+  /** Summariser used by the `summarize` strategy; awaited without blocking the event loop. */
+  summarize?: SummarizeAsync;
 }
 
 export interface FitResult {
@@ -126,6 +139,67 @@ export function fit(
   } catch (err) {
     throw fromNative(err, thrown);
   }
+}
+
+/** Stops the first pass of `fitAsync` where the policy asks for a summary. */
+class SummaryRequested extends Error {}
+
+/**
+ * `fit` with a summariser that returns a promise.
+ *
+ * The fit runs once up to the summarise step and records what to summarise; the summariser
+ * is awaited; then the fit runs again with its text. Without a summariser, or when the
+ * policy never reaches that step, it is one plain `fit`. A summariser that rejects, or
+ * resolves to anything but a string, throws a `TailorError` of kind `summarizer_failed`
+ * with that error as the cause.
+ */
+export async function fitAsync(
+  messages: readonly Message[],
+  budget: number,
+  policy: Policy = {},
+  options: FitAsyncOptions = {},
+): Promise<FitResult> {
+  const { counter, summarize } = options;
+  if (!summarize) return fit(messages, budget, policy, { counter });
+  let requested: { json: string; maxTokens: number } | undefined;
+  const stop = new SummaryRequested();
+  try {
+    return fit(messages, budget, policy, {
+      counter,
+      summarize: (inputs, maxTokens) => {
+        requested = { json: JSON.stringify(inputs), maxTokens };
+        throw stop;
+      },
+    });
+  } catch (err) {
+    if (!requested || !(err instanceof TailorError) || err.cause !== stop) throw err;
+  }
+  const { json, maxTokens } = requested;
+  const text = await summarizeOnce(summarize, JSON.parse(json) as Message[], maxTokens);
+  return fit(messages, budget, policy, {
+    counter,
+    summarize: (again, againMax) => {
+      if (JSON.stringify(again) !== json || againMax !== maxTokens) {
+        throw new Error("the second pass asked for a different summary; is the counter deterministic?");
+      }
+      return text;
+    },
+  });
+}
+
+async function summarizeOnce(summarize: SummarizeAsync, inputs: Message[], maxTokens: number): Promise<string> {
+  let text: unknown;
+  try {
+    text = await summarize(inputs, maxTokens);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new TailorError("summarizer_failed", `summariser failed: ${reason}`, { cause: err });
+  }
+  if (typeof text !== "string") {
+    const cause = new TypeError(`summariser must return a string, got ${typeof text}`);
+    throw new TailorError("summarizer_failed", `summariser failed: ${cause.message}`, { cause });
+  }
+  return text;
 }
 
 /** Passes a count through, or throws when it is not a non-negative 32-bit integer. */
