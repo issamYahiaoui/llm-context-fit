@@ -2,13 +2,14 @@
 
 Rules: a warm-up phase, at least 30 measured runs, a monotonic clock
 (`time.perf_counter_ns` in Python, `std::time::Instant` in Rust), p50 and p95, never a
-single or best run. A fake summariser with a fixed 5 ms delay separates the library's own
-overhead from the provider's. Raw results go to `bench/results/bench.json`.
+single or best run. A fake summariser with a fixed 5 ms delay, sync and async, separates the
+library's own overhead from the provider's. Raw results go to `bench/results/bench.json`.
 
 Run with `make bench`.
 """
 
 import argparse
+import asyncio
 import json
 import platform
 import statistics
@@ -21,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import reference
-from llm_context_fit import Policy, Strategy, fit
+from llm_context_fit import Policy, Strategy, fit, fit_async
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "bench" / "results" / "bench.json"
@@ -145,12 +146,29 @@ def main() -> None:
         args.runs,
     )
 
+    async def slow_summary_async(_m: list[dict[str, Any]], _n: int) -> str:
+        await asyncio.sleep(FAKE_DELAY_S)
+        return "Earlier batches were checked; most passed."
+
+    loop = asyncio.new_event_loop()
+    results["python_binding_summarize_async_fake_5ms"] = measure(
+        lambda: loop.run_until_complete(
+            fit_async(messages, budget, summarise, counter="chars", summarize=slow_summary_async)
+        ),
+        args.warmup,
+        args.runs,
+    )
+    loop.close()
+
     summary: dict[str, Any] = {name: percentiles(samples) for name, samples in results.items()}
     summary["speedup_python_binding_vs_pure_python_p50"] = round(
         summary["pure_python_chars"]["p50_us"] / summary["python_binding_chars"]["p50_us"], 1
     )
     summary["summarize_overhead_p50_us"] = round(
         summary["python_binding_summarize_fake_5ms"]["p50_us"] - FAKE_DELAY_S * 1e6, 1
+    )
+    summary["summarize_async_overhead_p50_us"] = round(
+        summary["python_binding_summarize_async_fake_5ms"]["p50_us"] - FAKE_DELAY_S * 1e6, 1
     )
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     RESULTS.write_text(

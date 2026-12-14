@@ -58,7 +58,7 @@ const { messages, report } = fit(conversation, 8000, { tool_result_max_tokens: 1
 ## Headline number
 
 <!-- HEADLINE:START -->
-Fitting a 1,000-message agent conversation to a quarter of its size takes the Rust core **34.6 ms** at p50 with exact o200k counts (12.2 ms with the character estimate). Called from Python it is **5.8× faster** than the same algorithm in pure Python, which produces identical output on every test vector. 30 runs after warm-up on Intel(R) Xeon(R) Processor @ 2.10GHz, commit `735d070`, 2026-12-08. Reproduce with `make bench`.
+Fitting a 1,000-message agent conversation to a quarter of its size takes the Rust core **25.0 ms** at p50 with exact o200k counts (8.5 ms with the character estimate). Called from Python it is **3.6× faster** than the same algorithm in pure Python, which produces identical output on every test vector. 30 runs after warm-up on Intel(R) Xeon(R) Processor @ 2.30GHz, commit `3cf0cbb`, 2026-12-14. Reproduce with `make bench`.
 <!-- HEADLINE:END -->
 
 ## By the numbers
@@ -66,18 +66,19 @@ Fitting a 1,000-message agent conversation to a quarter of its size takes the Ru
 <!-- STATS:START -->
 | Metric | Value | How it was measured |
 |---|---|---|
-| Source lines | Rust 2,319 · Python 196 · TypeScript 212 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
-| Test lines | Rust 635 · Python 394 · TypeScript 281 | `tokei` over the test directories |
-| Tests | 192 (Rust 76 · Python 74 · TypeScript 42) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
-| Line coverage | 94.8% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
-| Test suite wall time | 7.9 s | all three suites, release build, commit `09cb777`, 2026-12-11 |
+| Source lines | Rust 2,319 · Python 249 · TypeScript 265 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Test lines | Rust 635 · Python 470 · TypeScript 385 | `tokei` over the test directories |
+| Tests | 208 (Rust 76 · Python 82 · TypeScript 50) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Line coverage | 95.2% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
+| Test suite wall time | 7.3 s | all three suites, release build, commit `3cf0cbb`, 2026-12-14 |
 | Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
 | Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
-| Fit 1k messages, Rust core | p50 12.2 ms · p95 13.3 ms (chars) · p50 34.6 ms · p95 49.3 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.10GHz, commit `735d070`, 2026-12-08 |
-| Fit 1k messages, from Python | p50 10.3 ms · p95 10.8 ms (chars) | includes converting messages in and out of the binding |
-| Pure-Python equivalent | p50 59.8 ms · p95 79.2 ms (chars) | `bench/reference.py`, same algorithm, same output on every test vector |
-| Speed-up over pure Python | 5.8× at p50 | binding vs `bench/reference.py`, both called from Python |
-| Summariser overhead | p50 4.2 ms beyond a fake with a fixed 5 ms delay | fit time with the fake minus its delay |
+| Fit 1k messages, Rust core | p50 8.5 ms · p95 9.2 ms (chars) · p50 25.0 ms · p95 25.2 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.30GHz, commit `3cf0cbb`, 2026-12-14 |
+| Fit 1k messages, from Python | p50 8.7 ms · p95 9.8 ms (chars) | includes converting messages in and out of the binding |
+| Pure-Python equivalent | p50 31.8 ms · p95 34.6 ms (chars) | `bench/reference.py`, same algorithm, same output on every test vector |
+| Speed-up over pure Python | 3.6× at p50 | binding vs `bench/reference.py`, both called from Python |
+| Summariser overhead | p50 4.4 ms beyond a fake with a fixed 5 ms delay | fit time with the fake minus its delay |
+| Async summariser overhead | p50 10.1 ms beyond a fake with a fixed 5 ms delay | `fit_async` time with an `asyncio.sleep` fake minus its delay; two fit passes |
 
 Raw data: [`bench/results/stats.json`](bench/results/stats.json), [`bench/results/bench.json`](bench/results/bench.json).
 <!-- STATS:END -->
@@ -187,6 +188,36 @@ anything else, `fit` raises `CounterError` in Python and a `TailorError` of kind
 `counter_failed` in Node, with your error as the cause. It runs on the calling thread, so a
 slow counter makes `fit` slow: cache it if you count the same text often.
 
+### An async summariser
+
+When the summariser calls a model, use `fit_async` in Python or `fitAsync` in Node and pass
+an `async` function. It is awaited without blocking the event loop.
+
+```python
+from llm_context_fit import Policy, Strategy, fit_async
+
+async def summarize(messages: list[dict], max_tokens: int) -> str:
+    return await my_model.complete(f"Summarise in {max_tokens} tokens: {messages}")
+
+policy = Policy(strategies=(Strategy.SUMMARIZE, Strategy.DROP_OLDEST), summary_role="user")
+result = await fit_async(messages, budget=8000, policy=policy, summarize=summarize)
+```
+
+```ts
+import { fitAsync } from "llm-context-fit";
+
+const { messages, report } = await fitAsync(conversation, 8000, { strategies: ["summarize", "drop_oldest"] }, {
+  summarize: async (messages, maxTokens) => myModel.complete(messages, maxTokens),
+});
+```
+
+The output is the same as `fit` with a summariser that returns the same text. When the
+policy reaches the summarise step, the fit runs once to find what to summarise, awaits your
+function, and runs again with its text, so a summary costs one more fit of a few
+milliseconds (the "Async summariser overhead" row above). A summariser that raises, rejects or
+returns anything but a string fails as `SummarizerError` in Python and `summarizer_failed` in
+Node, with your error as the cause.
+
 ## Design decisions and tradeoffs
 
 - **One Rust core, JSON at the boundary** ([ADR 1](docs/adr/0001-rust-core-with-json-boundary.md)).
@@ -212,6 +243,9 @@ slow counter makes `fit` slow: cache it if you count the same text often.
 - **Two message formats, no switch** ([ADR 7](docs/adr/0007-anthropic-message-format.md)).
   OpenAI and Anthropic tool calls and results are recognised by their shape, and each
   Anthropic `tool_result` block is cut on its own.
+- **Async summaries in two passes** ([ADR 8](docs/adr/0008-async-summariser-in-two-passes.md)).
+  The core stays synchronous with no async runtime; `fit_async` and `fitAsync` run the fit
+  up to the summary, await it, and run it again. A summary costs a second fit.
 
 ## Compared with
 
