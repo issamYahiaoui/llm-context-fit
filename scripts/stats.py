@@ -225,6 +225,11 @@ def render(stats: dict[str, Any], bench: dict[str, Any]) -> str:
             f"p50 {ms(b['summarize_overhead_p50_us'])} beyond a fake with a fixed 5 ms delay",
             "fit time with the fake minus its delay",
         ),
+        (
+            "Async summariser overhead",
+            f"p50 {ms(b['summarize_async_overhead_p50_us'])} beyond a fake with a fixed 5 ms delay",
+            "`fit_async` time with an `asyncio.sleep` fake minus its delay; two fit passes",
+        ),
     ]
     lines = ["| Metric | Value | How it was measured |", "|---|---|---|"]
     lines += [f"| {a} | {v} | {h} |" for a, v, h in rows]
