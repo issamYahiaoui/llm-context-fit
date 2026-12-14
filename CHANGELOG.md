@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.10.0...v0.11.0) (2026-12-14)
+
+### Features
+
+* **node:** add fitAsync for a summariser that returns a promise ([89e09be](https://github.com/issamYahiaoui/llm-context-fit/commit/89e09be1f14523de9b154bc2d3b1aed8a4503090))
+* **python:** add fit_async for an async summariser ([55039f6](https://github.com/issamYahiaoui/llm-context-fit/commit/55039f6ca7a7cf792beed3487c9475b269a19d81))
+
+### Performance Improvements
+
+* **bench:** measure fit_async against a fake async summariser ([8fbf39e](https://github.com/issamYahiaoui/llm-context-fit/commit/8fbf39eff53d03bd1533ef52672efe978971a538))
+
 ## [0.10.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.9.0...v0.10.0) (2026-12-11)
 
 ### Features
