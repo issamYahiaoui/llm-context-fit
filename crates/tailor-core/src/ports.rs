@@ -10,6 +10,14 @@ use crate::domain::message::Message;
 pub trait TokenCounter {
     /// Number of tokens in `text`.
     fn count(&self, text: &str) -> usize;
+    /// `Some(count)` if `text` has at most `limit` tokens, `None` otherwise.
+    ///
+    /// Must agree with [`Self::count`]. Implementations may stop counting as soon as the
+    /// limit is passed; the default counts the whole text.
+    fn count_within(&self, text: &str, limit: usize) -> Option<usize> {
+        let tokens = self.count(text);
+        (tokens <= limit).then_some(tokens)
+    }
     /// Stable name of this counter, recorded in the report.
     fn name(&self) -> &str;
 }

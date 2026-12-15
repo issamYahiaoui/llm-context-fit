@@ -27,6 +27,19 @@ proptest! {
         let ours = Tiktoken::new(Encoding::Cl100kBase);
         prop_assert_eq!(ours.count(&s), tiktoken_rs::cl100k_base_singleton().count_ordinary(&s));
     }
+
+    /// The early-stopping count gives the same answer as a full count at, just above and
+    /// just below the true size.
+    #[test]
+    fn count_within_matches_tiktoken_rs_at_the_limit(s in text()) {
+        let ours = Tiktoken::new(Encoding::O200kBase);
+        let exact = tiktoken_rs::o200k_base_singleton().count_ordinary(&s);
+        prop_assert_eq!(ours.count_within(&s, exact), Some(exact));
+        prop_assert_eq!(ours.count_within(&s, exact + 1), Some(exact));
+        if exact > 0 {
+            prop_assert_eq!(ours.count_within(&s, exact - 1), None);
+        }
+    }
 }
 
 #[test]

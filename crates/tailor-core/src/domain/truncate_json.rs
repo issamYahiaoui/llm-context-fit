@@ -36,11 +36,11 @@ pub fn truncate_json_counted(
         return Some(truncate_scalar(text, &value, target, counter));
     }
     let compact = value.to_string();
-    let compact_tokens = match known {
-        Some(tokens) if compact == text => tokens,
-        _ => counter.count(&compact),
+    let compact_fits = match known {
+        Some(tokens) if compact == text => (tokens <= target).then_some(tokens),
+        _ => counter.count_within(&compact, target),
     };
-    if compact_tokens <= target {
+    if let Some(compact_tokens) = compact_fits {
         return Some(Truncation {
             kept: compact.chars().count(),
             total: text.chars().count(),
@@ -107,7 +107,7 @@ impl Fitter<'_> {
     fn fit(&self, value: &Value, budget: usize) -> Option<Fitted> {
         // Every token is at least one byte, so short values fit without counting.
         let serialized = value.to_string();
-        if serialized.len() <= budget || self.counter.count(&serialized) <= budget {
+        if serialized.len() <= budget || self.counter.count_within(&serialized, budget).is_some() {
             let kept = match value {
                 Value::Array(a) => a.len(),
                 Value::Object(o) => o.len(),
@@ -170,8 +170,8 @@ impl Fitter<'_> {
     ) -> Option<Fitted> {
         let (k, (base, base_cost)) = gallop(n, |k| {
             let candidate = build(k, None);
-            let cost = self.cost(&candidate);
-            (cost <= budget).then_some((candidate, cost))
+            let cost = self.counter.count_within(&candidate.to_string(), budget)?;
+            Some((candidate, cost))
         })?;
         if k < n {
             let slack = budget.saturating_sub(base_cost);
