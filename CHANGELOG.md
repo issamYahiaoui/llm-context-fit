@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.1](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.11.0...v0.11.1) (2026-12-15)
+
+### Performance Improvements
+
+* **core:** stop counting tokens once a fit check passes its limit ([98ee23d](https://github.com/issamYahiaoui/llm-context-fit/commit/98ee23d4564e55bfcf8289e2bce73a79698dceb7))
+
 ## [0.11.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.10.0...v0.11.0) (2026-12-14)
 
 ### Features
