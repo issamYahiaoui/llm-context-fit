@@ -231,7 +231,7 @@ Node, with your error as the cause.
   instead.
 - **Exact counts behind a port** ([ADR 3](docs/adr/0003-token-counting-port.md)). `bpe-openai`
   gives tiktoken's counts about twice as fast as `tiktoken-rs`; a differential test keeps them
-  equal.
+  equal. Checks of whether a cut fits stop counting once the target is passed.
 - **Measured, like for like** ([ADR 4](docs/adr/0004-benchmark-method.md)). The pure-Python
   baseline is the same algorithm, verified to give the same output.
 - **A playground on the same core** ([ADR 6](docs/adr/0006-browser-playground-on-webassembly.md)).
