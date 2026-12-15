@@ -46,8 +46,7 @@ pub fn truncate_text_counted(
     };
     let fits = |end: usize| {
         let (candidate, kept) = build(end);
-        let n = counter.count(&candidate);
-        (n <= target).then_some((candidate, n, kept))
+        counter.count_within(&candidate, target).map(|n| (candidate, n, kept))
     };
     let boundaries: [Boundaries; 3] = [sentence_ends, word_ends, char_ends];
     for find in boundaries {
@@ -95,8 +94,7 @@ fn truncate_head_tail(text: &str, known: Option<usize>, target: usize, counter: 
     };
     let fits = |cut: (usize, usize)| {
         let (candidate, kept) = build(cut);
-        let n = counter.count(&candidate);
-        (n <= target).then_some((candidate, n, kept))
+        counter.count_within(&candidate, target).map(|n| (candidate, n, kept))
     };
     let boundaries: [(Boundaries, Boundaries); 3] =
         [(sentence_ends, sentence_starts), (word_ends, word_starts), (char_ends, char_ends)];
@@ -111,7 +109,7 @@ fn truncate_head_tail(text: &str, known: Option<usize>, target: usize, counter: 
 
 /// The shortest note that fits, or nothing.
 fn fallback(total: usize, target: usize, counter: &dyn TokenCounter) -> Truncation {
-    let content = [SHORT_MARKER, ""].into_iter().find(|s| counter.count(s) <= target).unwrap_or("");
+    let content = [SHORT_MARKER, ""].into_iter().find(|s| counter.count_within(s, target).is_some()).unwrap_or("");
     Truncation {
         content: content.to_owned(),
         tokens: counter.count(content),

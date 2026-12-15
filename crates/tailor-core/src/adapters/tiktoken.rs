@@ -34,6 +34,12 @@ impl TokenCounter for Tiktoken {
         self.bpe.count(text)
     }
 
+    /// Stops encoding once the count passes `limit`, so text far over a budget costs
+    /// about as much as `limit` tokens to reject.
+    fn count_within(&self, text: &str, limit: usize) -> Option<usize> {
+        self.bpe.count_till_limit(&self.bpe.normalize(text), limit)
+    }
+
     fn name(&self) -> &str {
         self.name
     }
@@ -57,6 +63,25 @@ mod tests {
         ] {
             assert_eq!(o200k.count(text), o200k_tokens, "o200k {text}");
             assert_eq!(cl100k.count(text), cl100k_tokens, "cl100k {text}");
+        }
+    }
+
+    #[test]
+    fn count_within_agrees_with_count_at_the_limit() {
+        let log: String = (0..400).map(|i| format!("line {i}: error E{i:04} in módulo_{i} 日本語\n")).collect();
+        let json =
+            format!("[{}]", (0..300).map(|i| format!("{{\"id\":{i},\"v\":\"x{i}\"}}")).collect::<Vec<_>>().join(","));
+        for encoding in [Encoding::O200kBase, Encoding::Cl100kBase] {
+            let counter = Tiktoken::new(encoding);
+            for text in ["", "hello world", "<|endoftext|> x", log.as_str(), json.as_str()] {
+                let exact = counter.count(text);
+                assert_eq!(counter.count_within(text, exact), Some(exact), "{text:.20}");
+                assert_eq!(counter.count_within(text, exact + 5), Some(exact));
+                if exact > 0 {
+                    assert_eq!(counter.count_within(text, exact - 1), None, "{text:.20}");
+                    assert_eq!(counter.count_within(text, exact / 10), None);
+                }
+            }
         }
     }
 }
