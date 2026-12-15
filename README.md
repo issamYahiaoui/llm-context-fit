@@ -58,7 +58,7 @@ const { messages, report } = fit(conversation, 8000, { tool_result_max_tokens: 1
 ## Headline number
 
 <!-- HEADLINE:START -->
-Fitting a 1,000-message agent conversation to a quarter of its size takes the Rust core **25.0 ms** at p50 with exact o200k counts (8.5 ms with the character estimate). Called from Python it is **3.6× faster** than the same algorithm in pure Python, which produces identical output on every test vector. 30 runs after warm-up on Intel(R) Xeon(R) Processor @ 2.30GHz, commit `3cf0cbb`, 2026-12-14. Reproduce with `make bench`.
+Fitting a 1,000-message agent conversation to a quarter of its size takes the Rust core **20.2 ms** at p50 with exact o200k counts (5.5 ms with the character estimate). Called from Python it is **4.2× faster** than the same algorithm in pure Python, which produces identical output on every test vector. 30 runs after warm-up on Intel(R) Xeon(R) Processor @ 2.30GHz, commit `d26315d`, 2026-12-15. Reproduce with `make bench`.
 <!-- HEADLINE:END -->
 
 ## By the numbers
@@ -66,19 +66,19 @@ Fitting a 1,000-message agent conversation to a quarter of its size takes the Ru
 <!-- STATS:START -->
 | Metric | Value | How it was measured |
 |---|---|---|
-| Source lines | Rust 2,319 · Python 249 · TypeScript 265 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
-| Test lines | Rust 635 · Python 470 · TypeScript 385 | `tokei` over the test directories |
-| Tests | 208 (Rust 76 · Python 82 · TypeScript 50) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
-| Line coverage | 95.2% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
-| Test suite wall time | 7.3 s | all three suites, release build, commit `3cf0cbb`, 2026-12-14 |
+| Source lines | Rust 2,342 · Python 249 · TypeScript 265 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Test lines | Rust 645 · Python 470 · TypeScript 385 | `tokei` over the test directories |
+| Tests | 210 (Rust 78 · Python 82 · TypeScript 50) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Line coverage | 95.3% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
+| Test suite wall time | 7.4 s | all three suites, release build, commit `d26315d`, 2026-12-15 |
 | Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
 | Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
-| Fit 1k messages, Rust core | p50 8.5 ms · p95 9.2 ms (chars) · p50 25.0 ms · p95 25.2 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.30GHz, commit `3cf0cbb`, 2026-12-14 |
-| Fit 1k messages, from Python | p50 8.7 ms · p95 9.8 ms (chars) | includes converting messages in and out of the binding |
-| Pure-Python equivalent | p50 31.8 ms · p95 34.6 ms (chars) | `bench/reference.py`, same algorithm, same output on every test vector |
-| Speed-up over pure Python | 3.6× at p50 | binding vs `bench/reference.py`, both called from Python |
-| Summariser overhead | p50 4.4 ms beyond a fake with a fixed 5 ms delay | fit time with the fake minus its delay |
-| Async summariser overhead | p50 10.1 ms beyond a fake with a fixed 5 ms delay | `fit_async` time with an `asyncio.sleep` fake minus its delay; two fit passes |
+| Fit 1k messages, Rust core | p50 5.5 ms · p95 5.7 ms (chars) · p50 20.2 ms · p95 20.6 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.30GHz, commit `d26315d`, 2026-12-15 |
+| Fit 1k messages, from Python | p50 7.9 ms · p95 8.5 ms (chars) | includes converting messages in and out of the binding |
+| Pure-Python equivalent | p50 33.1 ms · p95 36.3 ms (chars) | `bench/reference.py`, same algorithm, same output on every test vector |
+| Speed-up over pure Python | 4.2× at p50 | binding vs `bench/reference.py`, both called from Python |
+| Summariser overhead | p50 4.3 ms beyond a fake with a fixed 5 ms delay | fit time with the fake minus its delay |
+| Async summariser overhead | p50 11.1 ms beyond a fake with a fixed 5 ms delay | `fit_async` time with an `asyncio.sleep` fake minus its delay; two fit passes |
 
 Raw data: [`bench/results/stats.json`](bench/results/stats.json), [`bench/results/bench.json`](bench/results/bench.json).
 <!-- STATS:END -->

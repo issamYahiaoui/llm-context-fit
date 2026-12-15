@@ -53,4 +53,4 @@ target? A full count of a candidate that is far over the target is wasted work.
 - Measured on the benchmark input (1k messages, budget 25% of its o200k size), callgrind
   instructions for the cutting phase (a fit with cuts minus a fit with no cuts) fell from
   210.7 M to 111.8 M (-47%). `make bench` p50 for the Rust core with o200k went from 25.0 ms
-  to 20.0 ms; the character estimate is unaffected, since counting it is already cheap.
+  to 20.2 ms; the character estimate is unaffected, since counting it is already cheap.
