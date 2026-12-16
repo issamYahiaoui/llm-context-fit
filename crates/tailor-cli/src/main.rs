@@ -10,6 +10,9 @@ use clap::Parser;
 use serde_json::Value;
 use tailor_core::{Message, Policy, counter_by_name, fit};
 
+/// Exact o200k counts when the build has them, the character estimate otherwise.
+const DEFAULT_COUNTER: &str = if cfg!(feature = "o200k") { "o200k" } else { "chars" };
+
 /// Fit a conversation into a token budget without breaking it.
 #[derive(Debug, Parser)]
 #[command(name = "tailor", version, about)]
@@ -20,8 +23,8 @@ struct Args {
     /// Token budget for the whole conversation.
     #[arg(short, long)]
     budget: usize,
-    /// Token counter: o200k, cl100k or chars.
-    #[arg(short, long, default_value = "o200k")]
+    /// Token counter: o200k, cl100k or chars (encodings left out of this build are refused).
+    #[arg(short, long, default_value = DEFAULT_COUNTER)]
     counter: String,
     /// Policy file (JSON). Missing fields take their defaults.
     #[arg(short, long)]

@@ -12,6 +12,13 @@ publish = false
 name = "tailor"
 path = "src/main.rs"
 
+[features]
+# Exact OpenAI counts; each encoding adds its table to the binary. Build with
+# `--no-default-features` for a character-estimate-only CLI, or pick one encoding.
+default = ["o200k", "cl100k"]
+o200k = ["tailor-core/o200k"]
+cl100k = ["tailor-core/cl100k"]
+
 [dependencies]
 tailor-core.workspace = true
 serde_json.workspace = true
