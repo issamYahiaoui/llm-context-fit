@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.11.1...v0.12.0) (2026-12-16)
+
+### Features
+
+* **cli:** forward encoding features to the CLI and both bindings ([4e7d80f](https://github.com/issamYahiaoui/llm-context-fit/commit/4e7d80f7b2b459564afa4c0863befa3a08a0b50a))
+* **core:** split exact token counting into o200k and cl100k features ([6ad2e23](https://github.com/issamYahiaoui/llm-context-fit/commit/6ad2e23d7e55e32d3634301d256d63c4f0634f80))
+
 ## [0.11.1](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.11.0...v0.11.1) (2026-12-15)
 
 ### Performance Improvements
