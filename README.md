@@ -66,13 +66,14 @@ Fitting a 1,000-message agent conversation to a quarter of its size takes the Ru
 <!-- STATS:START -->
 | Metric | Value | How it was measured |
 |---|---|---|
-| Source lines | Rust 2,342 · Python 249 · TypeScript 265 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
-| Test lines | Rust 645 · Python 470 · TypeScript 385 | `tokei` over the test directories |
-| Tests | 210 (Rust 78 · Python 82 · TypeScript 50) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
-| Line coverage | 95.3% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
-| Test suite wall time | 7.4 s | all three suites, release build, commit `d26315d`, 2026-12-15 |
+| Source lines | Rust 2,389 · Python 249 · TypeScript 265 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Test lines | Rust 672 · Python 470 · TypeScript 385 | `tokei` over the test directories |
+| Tests | 213 (Rust 81 · Python 82 · TypeScript 50) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Line coverage | 94.9% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
+| Test suite wall time | 8.4 s | all three suites, release build, commit `856b10c`, 2026-12-16 |
 | Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
-| Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
+| Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64, default features; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
+| Smaller CLI builds | o200k only 33.5 MiB · chars only 1.1 MiB | same build with `--no-default-features --features o200k`, and with `--no-default-features` |
 | Fit 1k messages, Rust core | p50 5.5 ms · p95 5.7 ms (chars) · p50 20.2 ms · p95 20.6 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.30GHz, commit `d26315d`, 2026-12-15 |
 | Fit 1k messages, from Python | p50 7.9 ms · p95 8.5 ms (chars) | includes converting messages in and out of the binding |
 | Pure-Python equivalent | p50 33.1 ms · p95 36.3 ms (chars) | `bench/reference.py`, same algorithm, same output on every test vector |
@@ -188,6 +189,29 @@ anything else, `fit` raises `CounterError` in Python and a `TailorError` of kind
 `counter_failed` in Node, with your error as the cause. It runs on the calling thread, so a
 slow counter makes `fit` slow: cache it if you count the same text often.
 
+### Smaller builds
+
+Most of a build is the two prebuilt tokenizer tables. Each encoding is a Cargo feature, on by
+default, so a source build can leave out what it does not count with:
+
+| Build flags | Counters in the build |
+|---|---|
+| none (default) | `o200k`, `cl100k`, `chars` |
+| `--no-default-features --features o200k` | `o200k`, `chars` |
+| `--no-default-features` | `chars` only |
+
+```sh
+cargo build --release -p tailor-cli --no-default-features --features o200k   # CLI
+(cd bindings/python && uv run maturin develop --release --no-default-features --features o200k)
+(cd bindings/node && pnpm exec napi build --platform --release --output-dir native --no-default-features)
+```
+
+The "By the numbers" table has the measured CLI sizes. Without `o200k`, the CLI counts with
+`chars` by default; the bindings still default to `o200k`, so pass `counter="chars"` (Python)
+or `{ counter: "chars" }` (Node). Asking for an encoding the build left out fails with
+`unknown_counter` and names the feature that adds it. The release packages keep both
+encodings.
+
 ### An async summariser
 
 When the summariser calls a model, use `fit_async` in Python or `fitAsync` in Node and pass
@@ -231,7 +255,8 @@ Node, with your error as the cause.
   instead.
 - **Exact counts behind a port** ([ADR 3](docs/adr/0003-token-counting-port.md)). `bpe-openai`
   gives tiktoken's counts about twice as fast as `tiktoken-rs`; a differential test keeps them
-  equal. Checks of whether a cut fits stop counting once the target is passed.
+  equal. Checks of whether a cut fits stop counting once the target is passed. Each encoding
+  is a Cargo feature, so a build can leave out the tables it does not need.
 - **Measured, like for like** ([ADR 4](docs/adr/0004-benchmark-method.md)). The pure-Python
   baseline is the same algorithm, verified to give the same output.
 - **A playground on the same core** ([ADR 6](docs/adr/0006-browser-playground-on-webassembly.md)).
