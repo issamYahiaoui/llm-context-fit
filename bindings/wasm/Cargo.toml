@@ -15,10 +15,12 @@ crate-type = ["cdylib", "rlib"]
 # The browser build counts with the character estimate: the o200k and cl100k tables
 # would make the module about 49 MB instead of about 250 KB.
 default = []
-tiktoken = ["tailor-core/tiktoken"]
+o200k = ["tailor-core/o200k"]
+cl100k = ["tailor-core/cl100k"]
+tiktoken = ["o200k", "cl100k"]
 
 [dependencies]
-tailor-core = { path = "../../crates/tailor-core", default-features = false }
+tailor-core.workspace = true
 wasm-bindgen = "=0.2.130"
 
 [dev-dependencies]

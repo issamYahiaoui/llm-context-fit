@@ -9,8 +9,13 @@ repository.workspace = true
 publish = false
 
 [features]
-default = ["tiktoken"]
-tiktoken = ["dep:bpe-openai"]
+default = ["o200k", "cl100k"]
+# Exact OpenAI counts. Each encoding links its own prebuilt table (o200k about 31 MiB,
+# cl100k about 14 MiB); leave one out to get a smaller binary.
+o200k = ["dep:bpe-openai"]
+cl100k = ["dep:bpe-openai"]
+# Both encodings, kept for builds that already ask for it by this name.
+tiktoken = ["o200k", "cl100k"]
 
 [dependencies]
 serde.workspace = true

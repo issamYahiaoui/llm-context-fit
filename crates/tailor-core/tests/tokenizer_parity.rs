@@ -1,5 +1,6 @@
 //! Differential test: the `bpe-openai` adapter counts exactly what `tiktoken-rs` counts.
-#![cfg(feature = "tiktoken")]
+//! Each test runs when its encoding is in the build.
+#![cfg(any(feature = "o200k", feature = "cl100k"))]
 
 use proptest::prelude::*;
 use tailor_core::{Encoding, Tiktoken, TokenCounter};
@@ -16,12 +17,14 @@ fn text() -> impl Strategy<Value = String> {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(2000))]
 
+    #[cfg(feature = "o200k")]
     #[test]
     fn o200k_matches_tiktoken_rs(s in text()) {
         let ours = Tiktoken::new(Encoding::O200kBase);
         prop_assert_eq!(ours.count(&s), tiktoken_rs::o200k_base_singleton().count_ordinary(&s));
     }
 
+    #[cfg(feature = "cl100k")]
     #[test]
     fn cl100k_matches_tiktoken_rs(s in text()) {
         let ours = Tiktoken::new(Encoding::Cl100kBase);
@@ -30,6 +33,7 @@ proptest! {
 
     /// The early-stopping count gives the same answer as a full count at, just above and
     /// just below the true size.
+    #[cfg(feature = "o200k")]
     #[test]
     fn count_within_matches_tiktoken_rs_at_the_limit(s in text()) {
         let ours = Tiktoken::new(Encoding::O200kBase);
@@ -42,6 +46,7 @@ proptest! {
     }
 }
 
+#[cfg(feature = "o200k")]
 #[test]
 fn example_session_matches_line_by_line() {
     let text = include_str!("../../../examples/agent-session.json");

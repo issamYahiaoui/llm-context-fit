@@ -13,7 +13,7 @@ pub mod error;
 pub mod ports;
 
 pub use adapters::{CharEstimate, counter_by_name};
-#[cfg(feature = "tiktoken")]
+#[cfg(any(feature = "o200k", feature = "cl100k"))]
 pub use adapters::{Encoding, Tiktoken};
 pub use application::fit::{FitOutcome, fit};
 pub use application::fit_json::{fit_json, fit_json_with_counter, fit_value_with_counter};
