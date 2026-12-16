@@ -31,7 +31,7 @@ pub fn counter_names() -> Vec<String> {
 }
 
 fn available_counters() -> &'static [&'static str] {
-    if cfg!(feature = "tiktoken") { &["o200k", "cl100k", "chars"] } else { &["chars"] }
+    tailor_core::adapters::COUNTER_NAMES
 }
 
 fn fit_json_inner(

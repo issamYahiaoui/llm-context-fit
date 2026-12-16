@@ -122,13 +122,23 @@ def direct_dependencies() -> dict[str, int]:
     }
 
 
+# CLI builds by Cargo features: the default has both exact encodings.
+CLI_BUILDS = {
+    "CLI o200k only": ["--no-default-features", "--features", "o200k"],
+    "CLI chars only": ["--no-default-features"],
+    "CLI binary": [],
+}
+
+
 def sizes() -> dict[str, int]:
-    run(["cargo", "build", "--release", "-q", "-p", "tailor-cli"])
+    out: dict[str, int] = {}
+    # The default build goes last so target/release/tailor is the usual binary afterwards.
+    for name, features in CLI_BUILDS.items():
+        run(["cargo", "build", "--release", "-q", "-p", "tailor-cli", *features])
+        out[name] = (ROOT / "target/release/tailor").stat().st_size
     addon = next((ROOT / "bindings/node/native").glob("*.node"))
-    return {
-        "CLI binary": (ROOT / "target/release/tailor").stat().st_size,
-        "Node addon": addon.stat().st_size,
-    }
+    out["Node addon"] = addon.stat().st_size
+    return out
 
 
 def reproducible() -> dict[str, Any]:
@@ -198,7 +208,12 @@ def render(stats: dict[str, Any], bench: dict[str, Any]) -> str:
         (
             "Build size",
             f"CLI {mib(size['CLI binary'])} · Node addon {mib(size['Node addon'])}",
-            "release, stripped, linux x86_64; most of it is the prebuilt o200k and cl100k tables (ADR 3)",
+            "release, stripped, linux x86_64, default features; most of it is the prebuilt o200k and cl100k tables (ADR 3)",
+        ),
+        (
+            "Smaller CLI builds",
+            f"o200k only {mib(size['CLI o200k only'])} · chars only {mib(size['CLI chars only'])}",
+            "same build with `--no-default-features --features o200k`, and with `--no-default-features`",
         ),
         (
             "Fit 1k messages, Rust core",

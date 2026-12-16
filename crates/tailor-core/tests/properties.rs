@@ -273,7 +273,7 @@ proptest! {
     }
 }
 
-#[cfg(feature = "tiktoken")]
+#[cfg(feature = "o200k")]
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 

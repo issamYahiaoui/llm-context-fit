@@ -15,8 +15,8 @@ pub enum FitError {
     /// The input could not be read as a list of chat messages.
     #[error("invalid input: {0}")]
     InvalidInput(String),
-    /// The token counter name is not known.
-    #[error("unknown token counter '{0}' (expected one of: o200k, cl100k, chars)")]
+    /// The token counter name is not known, or names an encoding this build left out.
+    #[error("{}", crate::adapters::unknown_counter_message(.0))]
     UnknownCounter(String),
     /// The summariser callback failed.
     #[error("summariser failed: {0}")]

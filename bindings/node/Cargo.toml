@@ -11,6 +11,12 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+# Both exact encodings by default; see the core crate. A smaller source build leaves one out.
+default = ["o200k", "cl100k"]
+o200k = ["tailor-core/o200k"]
+cl100k = ["tailor-core/cl100k"]
+
 [dependencies]
 tailor-core.workspace = true
 napi = { version = "3.16", default-features = false, features = ["napi4"] }

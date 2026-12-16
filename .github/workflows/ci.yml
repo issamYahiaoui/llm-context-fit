@@ -54,6 +54,25 @@ jobs:
       - run: make typecheck
       - run: make test
 
+  features:
+    name: Smaller builds
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests with each encoding left out
+        run: make test-features
+      - name: The character-estimate CLI runs and stays small
+        run: |
+          cargo build --release -q -p tailor-cli --no-default-features
+          ./target/release/tailor examples/agent-session.json --budget 4000 | grep -q "counted with chars"
+          size=$(stat -c %s target/release/tailor)
+          echo "chars-only CLI: $size bytes"
+          test "$size" -lt 5000000
+
   docker:
     name: Docker build
     runs-on: ubuntu-24.04

@@ -13,6 +13,7 @@ fn tailor(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_tailor")).args(args).output().expect("binary runs")
 }
 
+#[cfg(feature = "o200k")]
 #[test]
 fn fits_the_example_and_prints_a_readable_report() {
     let out = tailor(&[example().to_str().unwrap(), "--budget", "4000", "--counter", "o200k"]);
@@ -54,4 +55,22 @@ fn reads_stdin_and_reports_errors() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("missing.json"));
     let out = tailor(&[example().to_str().unwrap(), "-b", "5", "--counter", "gpt2"]);
     assert!(String::from_utf8_lossy(&out.stderr).contains("unknown token counter"));
+}
+
+#[test]
+fn default_counter_is_o200k_when_built_in_and_chars_otherwise() {
+    let out = tailor(&[example().to_str().unwrap(), "-b", "4000", "--json"]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let expected = if cfg!(feature = "o200k") { "o200k" } else { "chars" };
+    assert_eq!(report["counter"], expected);
+}
+
+#[cfg(not(feature = "cl100k"))]
+#[test]
+fn a_left_out_encoding_says_which_feature_adds_it() {
+    let out = tailor(&[example().to_str().unwrap(), "-b", "4000", "--counter", "cl100k"]);
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("not in this build") && err.contains("`cl100k` feature"), "{err}");
 }

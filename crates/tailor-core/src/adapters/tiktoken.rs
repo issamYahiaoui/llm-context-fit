@@ -1,13 +1,16 @@
-use bpe_openai::{Tokenizer, cl100k_base, o200k_base};
+use bpe_openai::Tokenizer;
 
 use crate::ports::TokenCounter;
 
-/// A tiktoken encoding.
+/// A tiktoken encoding. Each variant exists only when its Cargo feature (`o200k`,
+/// `cl100k`) is on, so a build links only the tables it can use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Encoding {
     /// GPT-4o, GPT-4.1, GPT-5 and the o-series.
+    #[cfg(feature = "o200k")]
     O200kBase,
     /// GPT-4 and GPT-3.5.
+    #[cfg(feature = "cl100k")]
     Cl100kBase,
 }
 
@@ -23,8 +26,10 @@ impl Tiktoken {
     /// Loads the encoding once per process; later calls reuse it.
     pub fn new(encoding: Encoding) -> Self {
         match encoding {
-            Encoding::O200kBase => Self { bpe: o200k_base(), name: "o200k" },
-            Encoding::Cl100kBase => Self { bpe: cl100k_base(), name: "cl100k" },
+            #[cfg(feature = "o200k")]
+            Encoding::O200kBase => Self { bpe: bpe_openai::o200k_base(), name: "o200k" },
+            #[cfg(feature = "cl100k")]
+            Encoding::Cl100kBase => Self { bpe: bpe_openai::cl100k_base(), name: "cl100k" },
         }
     }
 }
@@ -49,20 +54,26 @@ impl TokenCounter for Tiktoken {
 mod tests {
     use super::*;
 
+    /// The encodings in this build, each with its reference counts from the Python
+    /// `tiktoken` package for the texts in [`TEXTS`].
+    fn encodings() -> Vec<(Encoding, [usize; 5])> {
+        vec![
+            #[cfg(feature = "o200k")]
+            (Encoding::O200kBase, [0, 2, 5, 6, 8]),
+            #[cfg(feature = "cl100k")]
+            (Encoding::Cl100kBase, [0, 2, 5, 8, 8]),
+        ]
+    }
+
+    const TEXTS: [&str; 5] = ["", "hello world", "The quick brown fox.", "日本語のテキスト", "<|endoftext|> x"];
+
     #[test]
     fn counts_match_reference_tokenizer() {
-        // Reference counts from the Python `tiktoken` package.
-        let o200k = Tiktoken::new(Encoding::O200kBase);
-        let cl100k = Tiktoken::new(Encoding::Cl100kBase);
-        for (text, o200k_tokens, cl100k_tokens) in [
-            ("", 0, 0),
-            ("hello world", 2, 2),
-            ("The quick brown fox.", 5, 5),
-            ("日本語のテキスト", 6, 8),
-            ("<|endoftext|> x", 8, 8),
-        ] {
-            assert_eq!(o200k.count(text), o200k_tokens, "o200k {text}");
-            assert_eq!(cl100k.count(text), cl100k_tokens, "cl100k {text}");
+        for (encoding, expected) in encodings() {
+            let counter = Tiktoken::new(encoding);
+            for (text, tokens) in TEXTS.iter().zip(expected) {
+                assert_eq!(counter.count(text), tokens, "{} {text}", counter.name());
+            }
         }
     }
 
@@ -71,7 +82,7 @@ mod tests {
         let log: String = (0..400).map(|i| format!("line {i}: error E{i:04} in módulo_{i} 日本語\n")).collect();
         let json =
             format!("[{}]", (0..300).map(|i| format!("{{\"id\":{i},\"v\":\"x{i}\"}}")).collect::<Vec<_>>().join(","));
-        for encoding in [Encoding::O200kBase, Encoding::Cl100kBase] {
+        for (encoding, _) in encodings() {
             let counter = Tiktoken::new(encoding);
             for text in ["", "hello world", "<|endoftext|> x", log.as_str(), json.as_str()] {
                 let exact = counter.count(text);

@@ -21,6 +21,9 @@ takes a function that returns a promise of the summary text.
 Each [GitHub release](https://github.com/issamYahiaoui/llm-context-fit/releases) carries
 `llm-context-fit-<version>.tgz` with the addons for Linux x64 (glibc 2.17+), macOS arm64 and
 Windows x64. `npm install ./llm-context-fit-<version>.tgz` loads the right one at runtime.
-Elsewhere, build from source with `make node`.
+Elsewhere, build from source with `make node`. Each exact encoding adds its tokenizer table
+to the addon; `pnpm exec napi build --platform --release --output-dir native
+--no-default-features --features o200k` leaves out cl100k, and `--no-default-features` alone
+keeps only the `chars` estimate, for a much smaller addon.
 
 See the [repository README](https://github.com/issamYahiaoui/llm-context-fit).
