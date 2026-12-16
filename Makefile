@@ -4,7 +4,7 @@ NODE := bindings/node
 UV := cd $(PY) && uv run --no-sync
 export PYO3_PYTHON := $(CURDIR)/$(PY)/.venv/bin/python
 
-.PHONY: dev cli python node test test-rust test-python test-node lint typecheck vectors \
+.PHONY: dev cli python node test test-rust test-features test-python test-node lint typecheck vectors \
 	bench stats stats-check demo walkthrough wasm site playground-test docker clean
 
 dev: cli python node ## Build the CLI and both bindings
@@ -23,6 +23,12 @@ test: test-rust test-python test-node ## Every test suite
 
 test-rust:
 	cargo test --release -p tailor-core -p tailor-cli -p llm-context-fit-wasm
+
+test-features: ## Core and CLI tests with each encoding left out (the smaller builds)
+	cargo test --release -q -p tailor-core -p tailor-cli --no-default-features
+	cargo test --release -q -p tailor-core -p tailor-cli --no-default-features --features o200k
+	cargo test --release -q -p tailor-core -p tailor-cli --no-default-features --features cl100k
+	cargo clippy -p tailor-core -p tailor-cli --no-default-features --all-targets -- -D warnings
 
 test-python: python
 	$(UV) pytest
