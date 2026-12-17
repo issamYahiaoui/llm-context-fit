@@ -5,7 +5,7 @@ UV := cd $(PY) && uv run --no-sync
 export PYO3_PYTHON := $(CURDIR)/$(PY)/.venv/bin/python
 
 .PHONY: dev cli python node test test-rust test-features test-python test-node lint typecheck vectors \
-	bench stats stats-check demo walkthrough wasm site playground-test docker clean
+	bench stats stats-check demo walkthrough wasm wasm-test test-wasm site playground-test docker clean
 
 dev: cli python node ## Build the CLI and both bindings
 
@@ -74,6 +74,17 @@ wasm: ## Build the WebAssembly core the playground runs (needs wasm-bindgen-cli)
 	CARGO_PROFILE_RELEASE_STRIP=false cargo build --release -p llm-context-fit-wasm --target wasm32-unknown-unknown
 	wasm-bindgen --target web --no-typescript --out-dir $(WASM_OUT) \
 		target/wasm32-unknown-unknown/release/llm_context_fit_wasm.wasm
+
+WASM_TEST_OUT := target/wasm-test
+
+wasm-test: ## The same WebAssembly build with exact o200k counts, for the shared vectors
+	CARGO_PROFILE_RELEASE_STRIP=false cargo build --release -p llm-context-fit-wasm \
+		--target wasm32-unknown-unknown --features o200k
+	wasm-bindgen --target web --no-typescript --out-dir $(WASM_TEST_OUT) \
+		target/wasm32-unknown-unknown/release/llm_context_fit_wasm.wasm
+
+test-wasm: wasm-test ## Shared vectors under Node through the WebAssembly build
+	node --test bindings/wasm/test/*.test.mjs
 
 site: wasm ## Build the static site and the playground into site/dist
 	python3 scripts/build_site.py
