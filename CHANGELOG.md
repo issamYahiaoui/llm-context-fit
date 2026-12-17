@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.13.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.12.0...v0.13.0) (2026-12-17)
+
+### Features
+
+* **wasm:** accept a JavaScript summariser and token counter in fitJson ([b165534](https://github.com/issamYahiaoui/llm-context-fit/commit/b1655348e34823b58ab054099083a02ceed4550f))
+
 ## [0.12.0](https://github.com/issamYahiaoui/llm-context-fit/compare/v0.11.1...v0.12.0) (2026-12-16)
 
 ### Features

@@ -570,7 +570,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "llm-context-fit-node"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "napi",
  "napi-build",
@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "llm-context-fit-python"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "pyo3",
  "serde_json",
@@ -589,7 +589,7 @@ dependencies = [
 
 [[package]]
 name = "llm-context-fit-wasm"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "js-sys",
  "serde_json",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "tailor-cli"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "clap",
  "serde_json",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "tailor-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "bpe-openai",
  "proptest",
