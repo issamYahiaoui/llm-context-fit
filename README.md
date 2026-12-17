@@ -66,13 +66,14 @@ Fitting a 1,000-message agent conversation to a quarter of its size takes the Ru
 <!-- STATS:START -->
 | Metric | Value | How it was measured |
 |---|---|---|
-| Source lines | Rust 2,389 · Python 249 · TypeScript 265 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
-| Test lines | Rust 672 · Python 470 · TypeScript 385 | `tokei` over the test directories |
-| Tests | 213 (Rust 81 · Python 82 · TypeScript 50) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
-| Line coverage | 94.9% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
-| Test suite wall time | 8.4 s | all three suites, release build, commit `856b10c`, 2026-12-16 |
+| Source lines | Rust 2,485 · Python 249 · TypeScript 265 | `tokei`, code lines only; unit tests in `#[cfg(test)]` count as source |
+| Test lines | Rust 672 · Python 470 · TypeScript 385 · JavaScript 82 | `tokei` over the test directories |
+| Tests | 214 (Rust 82 · Python 82 · TypeScript 50) | `cargo test -- --list`, `pytest --collect-only`, vitest JSON report; a property test counts once |
+| Line coverage | 91.7% (Rust crates) | `cargo llvm-cov`, fixed proptest seed |
+| Test suite wall time | 10.2 s | all three suites, release build, commit `fb2b4fd`, 2026-12-17 |
 | Direct runtime dependencies | Rust core 4 · Python package 1 · Node package 1 | manifests |
 | Build size | CLI 47.8 MiB · Node addon 47.5 MiB | release, stripped, linux x86_64, default features; most of it is the prebuilt o200k and cl100k tables (ADR 3) |
+| WebAssembly module | 324 KiB | `make wasm`: chars only, as the playground and a Worker load it |
 | Smaller CLI builds | o200k only 33.5 MiB · chars only 1.1 MiB | same build with `--no-default-features --features o200k`, and with `--no-default-features` |
 | Fit 1k messages, Rust core | p50 5.5 ms · p95 5.7 ms (chars) · p50 20.2 ms · p95 20.6 ms (o200k) | `make bench`, 30 runs after warm-up, budget 25% of input; Intel(R) Xeon(R) Processor @ 2.30GHz, commit `d26315d`, 2026-12-15 |
 | Fit 1k messages, from Python | p50 7.9 ms · p95 8.5 ms (chars) | includes converting messages in and out of the binding |
@@ -242,6 +243,36 @@ milliseconds (the "Async summariser overhead" row above). A summariser that rais
 returns anything but a string fails as `SummarizerError` in Python and `summarizer_failed` in
 Node, with your error as the cause.
 
+### WebAssembly: browsers, Workers and Node
+
+The core has no I/O, so it also builds for `wasm32-unknown-unknown`. The playground runs this
+build, and the same module works in a Cloudflare Worker or under Node. It takes JSON strings,
+like the native addon underneath the Node package, and throws errors whose message starts
+with the stable kind (`budget_unreachable: ...`).
+
+```sh
+make wasm        # chars only, about 330 KB, into target/site-wasm
+make test-wasm   # with exact o200k counts; runs the shared test vectors under Node
+```
+
+```js
+// A Cloudflare Worker: Wrangler imports a .wasm file as a WebAssembly.Module.
+import { initSync, fitJson } from "./pkg/llm_context_fit_wasm.js";
+import module from "./pkg/llm_context_fit_wasm_bg.wasm";
+
+initSync({ module });
+const { messages, report } = JSON.parse(
+  fitJson(JSON.stringify(conversation), 8000, JSON.stringify({ keep_last_n: 4 }), "chars"),
+);
+```
+
+In a browser, call the default export instead: `await init()` fetches the `.wasm` file next
+to the script. Two optional arguments follow the counter name: a summariser
+`(messagesJson, maxTokens) => string` and a token counter `(text) => number` that replaces
+the named one. Both are synchronous; a failure surfaces as `summarizer_failed` or
+`counter_failed`. The default build counts with `chars`; add `--features o200k` to the cargo
+build for exact counts, at about 34 MB.
+
 ## Design decisions and tradeoffs
 
 - **One Rust core, JSON at the boundary** ([ADR 1](docs/adr/0001-rust-core-with-json-boundary.md)).
@@ -262,7 +293,7 @@ Node, with your error as the cause.
 - **A playground on the same core** ([ADR 6](docs/adr/0006-browser-playground-on-webassembly.md)).
   The browser runs `tailor-core` compiled to WebAssembly, so it cannot drift from the
   library. It counts with the character estimate: the exact tokenizer tables would make the
-  page about 49 MB instead of about 270 KB.
+  page about 49 MB instead of about 330 KB.
 - **No telemetry** ([ADR 5](docs/adr/0005-releases-deploy-and-telemetry-scope.md)). Tailor
   makes no calls of its own; your summariser is traced by your SDK.
 - **Two message formats, no switch** ([ADR 7](docs/adr/0007-anthropic-message-format.md)).

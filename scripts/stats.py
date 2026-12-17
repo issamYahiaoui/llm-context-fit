@@ -39,6 +39,7 @@ TESTS = {
     "Rust": ["crates/tailor-core/tests", "crates/tailor-cli/tests"],
     "Python": ["bindings/python/tests"],
     "TypeScript": ["bindings/node/test"],
+    "JavaScript": ["bindings/wasm/test"],
 }
 RUST_CRATES = ["-p", "tailor-core", "-p", "tailor-cli", "-p", "llm-context-fit-wasm"]
 # Unit tests living in `#[cfg(test)]` modules are counted as source lines by tokei.
@@ -138,6 +139,10 @@ def sizes() -> dict[str, int]:
         out[name] = (ROOT / "target/release/tailor").stat().st_size
     addon = next((ROOT / "bindings/node/native").glob("*.node"))
     out["Node addon"] = addon.stat().st_size
+    run(["make", "wasm"])
+    out["WebAssembly module"] = (
+        (ROOT / "target/site-wasm/llm_context_fit_wasm_bg.wasm").stat().st_size
+    )
     return out
 
 
@@ -209,6 +214,11 @@ def render(stats: dict[str, Any], bench: dict[str, Any]) -> str:
             "Build size",
             f"CLI {mib(size['CLI binary'])} · Node addon {mib(size['Node addon'])}",
             "release, stripped, linux x86_64, default features; most of it is the prebuilt o200k and cl100k tables (ADR 3)",
+        ),
+        (
+            "WebAssembly module",
+            f"{size['WebAssembly module'] / 1024:.0f} KiB",
+            "`make wasm`: chars only, as the playground and a Worker load it",
         ),
         (
             "Smaller CLI builds",

@@ -33,3 +33,13 @@ that could drift, and it must not send what the visitor types anywhere.
   the CLI and the Python and Node packages. A smaller exact tokenizer build would lift this.
 - The release job needs the `wasm32-unknown-unknown` target and a `wasm-bindgen` CLI pinned
   to the crate's version.
+
+## Update, 2026-12-17: one build for browsers, Workers and Node
+
+- `fitJson` takes two optional JavaScript callbacks after the counter name, a summariser and
+  a token counter, with the same contract as the Node package. The playground passes
+  neither, so it still spends no tokens.
+- `make test-wasm` builds the module with exact o200k counts and runs every shared test
+  vector under Node, loading it through `initSync` with a compiled `WebAssembly.Module`, which
+  is how a Cloudflare Worker loads it. CI runs it, so the WebAssembly build cannot drift from
+  the native bindings.
